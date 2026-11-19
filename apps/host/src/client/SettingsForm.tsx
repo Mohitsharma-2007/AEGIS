@@ -37,6 +37,7 @@ import {
 import { readAloud, stopReadAloud } from './read-aloud';
 import { WindowsVoicePanel } from './WindowsVoicePanel';
 import { OAuthSettingsCard } from './OAuthSettingsCard';
+import { WakeWordTrainer } from './WakeWordTrainer.js';
 
 declare global {
   interface Window {
@@ -993,20 +994,11 @@ export function SettingsForm({
           </div>
 
           <div className="assistant-card">
-            <label className="toggle-row" htmlFor="settings-wake">
-              <span>
-                <strong> Hey Aegis  wake word</strong>
-                <small>
-                  Uses the system speech recogniser while Aegis is open.
-                </small>
-              </span>
-              <input
-                type="checkbox"
-                id="settings-wake"
-                checked={wakeWordEnabled}
-                onChange={(event) => setWakeWordEnabled(event.target.checked)}
-              />
-            </label>
+            <WakeWordTrainer
+              enabled={wakeWordEnabled}
+              onEnabledChange={setWakeWordEnabled}
+            />
+
             <label className="field-label" htmlFor="settings-voice-url">
               Local pipeline
             </label>

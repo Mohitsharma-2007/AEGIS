@@ -297,6 +297,59 @@ export interface HarnessMessage {
 export function getHarnessStatus(): Promise<HarnessStatusResponse> {
   return api<HarnessStatusResponse>('/harness/status');
 }
+
+// Measured runtime telemetry from src/server/harness-telemetry.ts.
+// Optional fields are genuinely optional: nothing here is estimated to fill a gap.
+export interface HarnessToolStat {
+  name: string;
+  calls: number;
+  failures: number;
+  totalMs: number;
+  timed: number;
+}
+export interface HarnessTurnToolCall {
+  id: string;
+  name: string;
+  durationMs?: number;
+  status: 'running' | 'ok' | 'failed';
+  summary?: string;
+}
+export interface HarnessTurn {
+  id: string;
+  agentId: string;
+  agentName: string;
+  threadId?: string;
+  provider?: string;
+  model?: string;
+  startedAt: number;
+  endedAt?: number;
+  durationMs?: number;
+  status: 'running' | 'done' | 'failed';
+  steps: number;
+  stepBudget: number;
+  toolCalls: HarnessTurnToolCall[];
+  replyChars: number;
+  timedOut: boolean;
+  error?: string;
+}
+export interface HarnessTelemetry {
+  turns: HarnessTurn[];
+  totals: {
+    turns: number;
+    running: number;
+    done: number;
+    failed: number;
+    toolCalls: number;
+    steps: number;
+    replyChars: number;
+    avgDurationMs?: number;
+    slowestMs?: number;
+  };
+  tools: HarnessToolStat[];
+}
+export function getHarnessTelemetry(): Promise<HarnessTelemetry> {
+  return api<HarnessTelemetry>('/harness/telemetry');
+}
 export function getHarnessSessions(): Promise<{ data: HarnessSession[] }> {
   return api('/harness/sessions');
 }

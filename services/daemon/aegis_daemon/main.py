@@ -8,6 +8,8 @@ import time
 import uuid
 from pathlib import Path
 
+import numpy as np
+
 from fastapi import FastAPI, Request, WebSocket, WebSocketDisconnect
 from fastapi.responses import JSONResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
@@ -15,6 +17,7 @@ from fastapi.staticfiles import StaticFiles
 from . import __version__, brain as brain_mod, consolidation as consol_mod
 from . import providers, services as services_mod
 from . import settings as settings_mod
+from . import wake_audio, wake_listener, wake_model
 from . import tools as tools_mod
 from .db import Store
 from .embeddings import EMBEDDER_ID
@@ -254,6 +257,93 @@ async def api_settings(request: Request):
         updates["rag_enabled"] = body.get("rag_enabled") is True
     current = settings_mod.update_settings(updates)
     return {"ok": True, "settings": current, **current}
+
+
+# ---------------------------------------------------------------------------
+# Wake word ("Hey Aegis")
+#
+# The phrase is learned from the user's own recordings rather than downloaded,
+# so there is nothing to fetch and nothing to trust: the classifier is trained
+# on this machine from this microphone.  Every route reports measured numbers
+# (sample counts, accuracy, live scores) and refuses to claim readiness until
+# the model actually has both classes.
+# ---------------------------------------------------------------------------
+
+
+@app.get("/api/wake/status")
+async def api_wake_status():
+    return {"ok": True, **wake_listener.LISTENER.status()}
+
+
+@app.post("/api/wake/enable")
+async def api_wake_enable(request: Request):
+    body = await _json_body(request)
+    if body.get("enabled") is True:
+        return {"ok": True, **wake_listener.LISTENER.start()}
+    return {"ok": True, **wake_listener.LISTENER.stop()}
+
+
+@app.post("/api/wake/sample")
+async def api_wake_sample(request: Request):
+    """Learn from one recorded utterance.
+
+    Accepts either raw 16-bit mono PCM at 16 kHz (``audio/pcm``) or a WAV
+    container, so the caller does not have to encode anything exotic.
+    ``label=1`` teaches the phrase, ``label=0`` teaches "not the phrase".
+    """
+    raw = await request.body()
+    if not raw:
+        return JSONResponse({"ok": False, "reason": "empty body"}, status_code=400)
+    label = request.query_params.get("label", "1")
+    content_type = (request.headers.get("content-type") or "").lower()
+
+    try:
+        if content_type.startswith("audio/wav") or raw[:4] == b"RIFF":
+            audio, rate = wake_audio.read_wav(raw)
+            audio = wake_audio.resample(audio, rate)
+        else:
+            audio = wake_audio.to_float(np.frombuffer(raw, dtype="<i2"), dtype=np.int16)
+    except Exception as error:  # noqa: BLE001 - reported, never raised
+        return JSONResponse(
+            {"ok": False, "reason": f"could not decode audio: {error}"},
+            status_code=400,
+        )
+
+    result = wake_model.add_sample(
+        audio, 1 if label not in ("0", "false", "negative") else 0,
+        note=request.query_params.get("note", ""),
+    )
+    status_code = 200 if result.get("ok") else 422
+    return JSONResponse(result, status_code=status_code)
+
+
+@app.post("/api/wake/preview")
+async def api_wake_preview(request: Request):
+    """Score a recording without teaching it — the honest "does it work?" check."""
+    raw = await request.body()
+    if not raw:
+        return JSONResponse({"ok": False, "reason": "empty body"}, status_code=400)
+    try:
+        if raw[:4] == b"RIFF":
+            audio, rate = wake_audio.read_wav(raw)
+            audio = wake_audio.resample(audio, rate)
+        else:
+            audio = wake_audio.to_float(np.frombuffer(raw, dtype="<i2"), dtype=np.int16)
+    except Exception as error:  # noqa: BLE001
+        return JSONResponse({"ok": False, "reason": str(error)}, status_code=400)
+    return wake_model.score_recording(audio)
+
+
+@app.post("/api/wake/train")
+async def api_wake_train():
+    return wake_model.train()
+
+
+@app.post("/api/wake/reset")
+async def api_wake_reset():
+    wake_listener.LISTENER.stop()
+    wake_model.clear_samples()
+    return {"ok": True, **wake_model.load_model().status()}
 
 
 @app.get("/api/providers")

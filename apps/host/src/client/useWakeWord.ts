@@ -173,5 +173,56 @@ export function useWakeWord({
     };
   }, [enabled, language, manualOff, captureActive]);
 
+  // The trained model lives in the daemon and keeps listening while the window
+  // is minimised, which the browser recogniser above cannot do. Poll its hit
+  // counter and treat a new hit as a wake. The counter is a measured total, so
+  // a restart of either side cannot replay an old trigger.
+  const daemonHits = useRef<number | null>(null);
+  useEffect(() => {
+    if (!enabled) {
+      daemonHits.current = null;
+      return;
+    }
+    let active = true;
+    let askedToStart = false;
+    const poll = async () => {
+      try {
+        const response = await fetch('/api/wake/status');
+        if (!response.ok) return;
+        const data = (await response.json()) as { hits?: number; running?: boolean };
+        // The setting is persisted by the host, but the listener lives in the
+        // daemon, which may have restarted. Ask it to resume once.
+        if (!data.running && !askedToStart) {
+          askedToStart = true;
+          void fetch('/api/wake/enable', {
+            method: 'POST',
+            headers: { 'content-type': 'application/json' },
+            body: JSON.stringify({ enabled: true }),
+          }).catch(() => undefined);
+        }
+        const hits = typeof data.hits === 'number' ? data.hits : 0;        if (daemonHits.current === null) {
+          daemonHits.current = hits;
+          return;
+        }
+        if (hits < daemonHits.current) {
+          daemonHits.current = hits;
+          return;
+        }
+        if (active && hits > daemonHits.current) {
+          daemonHits.current = hits;
+          if (!manualOff && !captureActive) wakeRef.current();
+        }
+      } catch {
+        // Daemon down: the browser recogniser still covers the window.
+      }
+    };
+    void poll();
+    const timer = window.setInterval(() => void poll(), 1200);
+    return () => {
+      active = false;
+      window.clearInterval(timer);
+    };
+  }, [enabled, manualOff, captureActive]);
+
   return { status, lastHeard };
 }

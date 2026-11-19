@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { downsample, floatToPcm16, pcm16ToFloat, VOICE_RATE } from './pcm.js';
 
 export type VoicePhase =
   | 'idle'
@@ -41,37 +42,7 @@ interface SpeechRecognitionLike {
   abort(): void;
 }
 
-const TARGET_RATE = 16_000;
-
-function downsample(input: Float32Array, from: number, to: number) {
-  if (from === to) return input;
-  const ratio = from / to;
-  const length = Math.max(1, Math.round(input.length / ratio));
-  const output = new Float32Array(length);
-  for (let i = 0; i < length; i += 1) {
-    const start = Math.floor(i * ratio);
-    const end = Math.min(input.length, Math.floor((i + 1) * ratio));
-    let sum = 0;
-    for (let j = start; j < end; j += 1) sum += input[j];
-    output[i] = end > start ? sum / (end - start) : input[start] ?? 0;
-  }
-  return output;
-}
-
-function floatToPcm16(input: Float32Array) {
-  const output = new Int16Array(input.length);
-  for (let i = 0; i < input.length; i += 1) {
-    const value = Math.max(-1, Math.min(1, input[i]));
-    output[i] = value < 0 ? value * 0x8000 : value * 0x7fff;
-  }
-  return output;
-}
-
-function pcm16ToFloat(input: Int16Array) {
-  const output = new Float32Array(input.length);
-  for (let i = 0; i < input.length; i += 1) output[i] = input[i] / 0x8000;
-  return output;
-}
+const TARGET_RATE = VOICE_RATE;
 
 function wsUrl(base: string, language: string, dotId?: string) {
   const trimmed = base.trim().replace(/\/$/, '');

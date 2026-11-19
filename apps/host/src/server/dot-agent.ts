@@ -85,6 +85,14 @@ import {
 import { browserResponse } from './research.js';
 
 import { answerObserver, type SetupTelemetry } from './setup-telemetry.js';
+import {
+  beginTurn,
+  finishTurn,
+  markTurnTimedOut,
+  recordTurnEvent,
+  setStepBudget,
+  type HarnessTurn,
+} from './harness-telemetry.js';
 
 import { probeProvider, providerChain } from './providers.js';
 import { runOrchestratorTask } from './agent-sdk-client.js';
@@ -186,6 +194,12 @@ export class DotAgent extends AbstractAgent {
 
       let configurationFailure = false;
 
+      // Populated once the agent resolves; every AG-UI event of this run is
+      // recorded against it so the Harness surface can report real activity.
+      // Held in an object because a `let` reassigned inside nested closures
+      // does not narrow for TypeScript.
+      const harness: { turn: HarnessTurn | null } = { turn: null };
+
       const turnTimeLimitMs =
 
         this.config.agentRunTimeoutMs ?? DEFAULT_AGENT_RUN_TIMEOUT_MS;
@@ -205,6 +219,8 @@ export class DotAgent extends AbstractAgent {
       });
 
       const timeout = setTimeout(() => {
+
+        if (harness.turn) markTurnTimedOut(harness.turn);
 
         observe({ type: EventType.RUN_ERROR });
 
@@ -251,6 +267,16 @@ export class DotAgent extends AbstractAgent {
         const dot = this.workspace.dot(this.dotId);
 
         if (!dot) throw new Error('Specialist Agent not found.');
+
+        harness.turn = beginTurn({
+          id: input.runId,
+          agentId: dot.id,
+          agentName: dot.name,
+          threadId: input.threadId,
+          provider: this.config.providerId,
+          model: this.config.model,
+          stepBudget: 8,
+        });
 
         if (
 
@@ -1512,6 +1538,13 @@ export class DotAgent extends AbstractAgent {
 
               });
 
+              // The surface reports steps against this ceiling, so it has to be
+              // the same number the loop actually enforces.
+              setStepBudget(
+                harness.turn,
+                offeredComputerTools.length || appTools.length ? 40 : 8,
+              );
+
             },
 
           });
@@ -1557,6 +1590,8 @@ export class DotAgent extends AbstractAgent {
                   observe({ type: EventType.RUN_ERROR });
 
                 observe(event);
+
+                if (harness.turn) recordTurnEvent(harness.turn, event);
 
                 // Streaming deltas arrive as TEXT_MESSAGE_CHUNK from the
 
@@ -1664,6 +1699,9 @@ export class DotAgent extends AbstractAgent {
               },
 
               complete: () => {
+
+                if (harness.turn && harness.turn.status === 'running')
+                  finishTurn(harness.turn, 'done');
 
                 if (controller.signal.aborted && !finished)
 

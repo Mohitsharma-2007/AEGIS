@@ -3,6 +3,7 @@ import { mailRoutes } from './mail-routes.js';
 import { agentRoutes } from './agent-routes.js';
 import { AgentSwarm } from './agent-swarm.js';
 import { harnessRoutes } from './harness-routes.js';
+import { wakeRoutes } from './wake-routes.js';
 import { whatsappRoutes } from './whatsapp-routes.js';
 import { oauthRoutes } from './oauth.js';
 import { researchWebRoutes } from './research-web.js';
@@ -130,10 +131,17 @@ export function createApp({
       (contentLength !== undefined && Number(contentLength) > 0) ||
       c.req.header('transfer-encoding') !== undefined ||
       declaredType !== undefined;
+    const declared = c.req.header('content-type') ?? '';
+    // Wake-word training clips are raw 16 kHz PCM, not JSON. Only that exact
+    // media type is exempt; everything else still has to be JSON.
+    const isAudioClip =
+      declared.startsWith('audio/pcm') &&
+      requestUrl.pathname.startsWith('/api/wake/');
     if (
       !['GET', 'HEAD'].includes(c.req.method) &&
       hasBody &&
-      !c.req.header('content-type')?.includes('application/json')
+      !isAudioClip &&
+      !declared.includes('application/json')
     )
       return c.json({ error: 'Use application/json.' }, 415);
     await next();
@@ -157,6 +165,7 @@ export function createApp({
   app.route('/api', mailRoutes());
   app.route('/api', freeApiRoutes());
   app.route('/api', harnessRoutes(platform?.config));
+  app.route('/api', wakeRoutes());
   app.route('/api', whatsappRoutes());
   app.route('/api/marketplace', marketplaceRoutes());
   if (platform) app.route('/api', visualRoutes(platform.config));

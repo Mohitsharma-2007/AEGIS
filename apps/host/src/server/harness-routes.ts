@@ -5,6 +5,7 @@
 // native engine (Node / Python / Shell / Tools) with approval gates.
 
 import { Hono } from 'hono';
+import { getHarnessTelemetry } from './harness-telemetry.js';
 import { z } from 'zod';
 import {
   approveNativeAction,
@@ -32,6 +33,11 @@ export function harnessRoutes(config?: PlatformConfig) {
   app.get('/harness/status', async () => {
     return Response.json(await getHarnessStatus());
   });
+
+  // What the runtime actually did: every turn the agent loop ran, the tools it
+  // called, and how much of its step budget each turn consumed. Measured from
+  // AG-UI events, not estimated.
+  app.get('/harness/telemetry', (c) => c.json(getHarnessTelemetry()));
 
   app.get('/harness/sessions', async () => {
     getNativeSessions();
