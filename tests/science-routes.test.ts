@@ -1,6 +1,8 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { serve } from '@hono/node-server';
 import type { Server } from 'node:http';
+import { join } from 'node:path';
+import { tmpdir } from 'node:os';
 import { createAgesApp } from '../src/server/index.js';
 
 /**
@@ -18,6 +20,11 @@ function freePort(start: number): number {
 }
 
 beforeAll(async () => {
+  // Point the runtime manager at a directory that does not contain the
+  // OpenScience backend, so `start` exercises its refusal guard and never
+  // spawns a real service during the suite.
+  process.env.AGES_OPENSCIENCE_REPO = join(tmpdir(), 'aegis-tests-no-runtime');
+  process.env.AGES_OPENSCIENCE_PORT = '4399';
   const { app } = createAgesApp(':memory:');
   let lastError: unknown = null;
   for (let attempt = 0; attempt < 12; attempt++) {
@@ -253,4 +260,108 @@ describe('science API over HTTP', () => {
     const outside = await get('/api/science/project/files-tree?dir=C%3A%5CWindows');
     expect(outside.status).toBe(404);
   });
+
+  // ---- OpenScience runtime: the panel that was 404-ing ----
+
+  it('GET /api/science/runtime/status reports real runtime state', async () => {
+    const res = await get('/api/science/runtime/status');
+    expect(res.status).toBe(200);
+    const body = (await res.json()) as {
+      ok: boolean;
+      status: string;
+      port: number;
+      url: string;
+      pid: number | null;
+      bunPath: string | null;
+      logsTail: string[];
+      lastError: string | null;
+    };
+    expect(typeof body.ok).toBe('boolean');
+    expect(['running', 'starting', 'stopped', 'error']).toContain(body.status);
+    expect(typeof body.port).toBe('number');
+    expect(body.url).toMatch(/^https?:\/\/127\.0\.0\.1:/);
+    expect(Array.isArray(body.logsTail)).toBe(true);
+    // bunPath is either a real path or genuinely absent, never a placeholder.
+    expect(body.bunPath === null || typeof body.bunPath === 'string').toBe(true);
+  });
+
+  it('POST /api/science/runtime/start refuses to spawn without Bun/backend and says why', async () => {
+    const status = (await (await get('/api/science/runtime/status')).json()) as {
+      ok: boolean;
+    };
+    if (status.ok) {
+      // A runtime is genuinely up on this machine; starting it again should
+      // simply return the same healthy state.
+      const again = await post('/api/science/runtime/start', {});
+      expect(again.status).toBe(200);
+      expect(((await again.json()) as { status: string }).status).toBe('running');
+      return;
+    }
+
+    const res = await post('/api/science/runtime/start', {});
+    expect(res.status).toBe(200);
+    const body = (await res.json()) as {
+      ok: boolean;
+      status: string;
+      pid: number | null;
+      lastError: string | null;
+    };
+    expect(body.ok).toBe(false);
+    expect(['stopped', 'error']).toContain(body.status);
+    // The manager refused with a specific diagnostic and spawned nothing.
+    expect(typeof body.lastError).toBe('string');
+    expect(body.lastError || '').toMatch(/Bun runtime not found|backend missing/i);
+    expect(body.pid).toBeNull();
+  }, 20_000);
+
+  it('POST /api/science/runtime/sync-keys answers honestly while offline', async () => {
+    const res = await post('/api/science/runtime/sync-keys', {});
+    expect(res.status).toBe(200);
+    const body = (await res.json()) as {
+      ok: boolean;
+      synced: string[];
+      skipped: string[];
+      runtime: { status: string };
+    };
+    expect(Array.isArray(body.synced)).toBe(true);
+    expect(Array.isArray(body.skipped)).toBe(true);
+    expect(body.runtime).toBeTruthy();
+    if (!body.ok) {
+      // Offline is reported as such, not as a fake success.
+      expect(body.skipped).toContain('server-offline');
+    }
+  }, 20_000);
+
+  it('GET /api/science/runtime/preferences returns the manager answer', async () => {
+    const res = await get('/api/science/runtime/preferences');
+    expect(res.status).toBe(200);
+    const body = (await res.json()) as { ok: boolean; preferences: unknown };
+    expect(typeof body.ok).toBe('boolean');
+    if (!body.ok) expect(body.preferences).toBeNull();
+  }, 20_000);
+
+  // ---- Compute success path ----
+
+  it('POST /api/science/compute reaches the real engine and reports real output', async () => {
+    const res = await post('/api/science/compute', { code: 'print(6 * 7)' });
+    expect(res.status).toBe(200);
+    const body = (await res.json()) as {
+      ok: boolean;
+      engine: string;
+      stdout: string;
+      stderr: string;
+      durationMs: number;
+    };
+    expect(typeof body.engine).toBe('string');
+    expect(typeof body.durationMs).toBe('number');
+    if (body.ok) {
+      // Real execution: the interpreter actually ran the snippet.
+      expect(body.stdout).toContain('42');
+    } else {
+      // No local Python and no :4325 worker on this machine. The engine reports
+      // a genuine failure rather than synthetic output; that is the honest
+      // signal available here.
+      expect(String(body.stderr).length).toBeGreaterThan(0);
+    }
+  }, 45_000);
 });

@@ -8,6 +8,7 @@ import {
   readOpenScienceSkillContent,
 } from './openScienceConnectors.js';
 import { searchPubMedAndPreprints } from './science.js';
+import { OpenScienceRuntimeManager } from './openScienceRuntime.js';
 import { join } from 'node:path';
 
 /**
@@ -26,6 +27,9 @@ import { join } from 'node:path';
  */
 export function registerScienceRoutes(app: Hono, db: AgesMemoryDB) {
   const engine = new AegisScienceEngine(db);
+  // One manager per app: it owns the child process, so a second instance would
+  // mean two competing runtimes on the same port.
+  const runtime = new OpenScienceRuntimeManager(db);
 
   // ---- Catalog: dock software probe, connectors, skills. No network. ----
   app.get('/api/science/system', (c) =>
@@ -245,6 +249,29 @@ export function registerScienceRoutes(app: Hono, db: AgesMemoryDB) {
         500,
       );
     }
+  });
+
+  // ---- OpenScience runtime: the paths Science Studio actually polls ----
+  // Every handler reports genuine state from the manager. `start`/`restart`
+  // refuse to spawn when Bun or the backend directory is absent, returning that
+  // as lastError rather than pretending to be running.
+
+  app.get('/api/science/runtime/status', async (c) => c.json(await runtime.getStatus()));
+
+  app.post('/api/science/runtime/start', async (c) => c.json(await runtime.ensureStarted()));
+
+  app.post('/api/science/runtime/restart', async (c) => c.json(await runtime.restart()));
+
+  app.post('/api/science/runtime/sync-keys', async (c) => {
+    const sync = await runtime.syncProviderKeys();
+    return c.json({ ...sync, runtime: await runtime.getStatus() });
+  });
+
+  app.get('/api/science/runtime/preferences', async (c) => c.json(await runtime.getPreferences()));
+
+  app.post('/api/science/runtime/preferences', async (c) => {
+    const patch = (await c.req.json().catch(() => ({}))) as Record<string, unknown>;
+    return c.json(await runtime.updatePreferences(patch));
   });
 
   // ---- Compute (real execution; :4325 worker first, then local python) ----
