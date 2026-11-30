@@ -175,4 +175,82 @@ describe('science API over HTTP', () => {
     expect(res.status).toBe(400);
     expect(((await res.json()) as { error: string }).error).toMatch(/code/);
   });
+
+  // ---- The shapes Science Studio's own client calls ----
+
+  it('POST /api/science/connectors/search answers the studio shape', async () => {
+    const bad = await post('/api/science/connectors/search', {});
+    expect(bad.status).toBe(400);
+
+    const res = await post('/api/science/connectors/search', {
+      query: 'brca1 variant',
+      limitPerConnector: 2,
+    });
+    expect(res.status).toBe(200);
+    const body = (await res.json()) as { ok: boolean; hits: unknown[]; queried: string[] };
+    expect(body.ok).toBe(true);
+    expect(Array.isArray(body.hits)).toBe(true);
+    expect(Array.isArray(body.queried)).toBe(true);
+  }, 30_000);
+
+  it('GET /api/science/skills/read matches the studio reader', async () => {
+    const noId = await get('/api/science/skills/read');
+    expect(noId.status).toBe(400);
+
+    const system = (await (await get('/api/science/system')).json()) as {
+      skills: Array<{ id: string }>;
+    };
+    const first = system.skills[0];
+    if (first) {
+      const ok = await get(`/api/science/skills/read?id=${encodeURIComponent(first.id)}`);
+      expect(ok.status).toBe(200);
+      const body = (await ok.json()) as { ok: boolean; meta: { id: string }; content: string };
+      expect(body.meta.id).toBe(first.id);
+      expect(typeof body.content).toBe('string');
+      expect(body.content.length).toBeGreaterThan(0);
+    }
+
+    const missing = await get('/api/science/skills/read?id=nope');
+    expect(missing.status).toBe(404);
+  });
+
+  it('POST /api/science/datasets/papers returns mapped paper records', async () => {
+    const bad = await post('/api/science/datasets/papers', {});
+    expect(bad.status).toBe(400);
+
+    const res = await post('/api/science/datasets/papers', { query: 'protein folding', limit: 3 });
+    expect(res.status).toBe(200);
+    const body = (await res.json()) as {
+      ok: boolean;
+      papers: Array<{ id: string; title: string; source: string }>;
+    };
+    expect(body.ok).toBe(true);
+    expect(Array.isArray(body.papers)).toBe(true);
+    for (const paper of body.papers) {
+      expect(typeof paper.id).toBe('string');
+      expect(typeof paper.title).toBe('string');
+      expect(['OpenAlex', 'arXiv', 'Europe PMC', 'PubMed']).toContain(paper.source);
+    }
+  }, 30_000);
+
+  it('GET /api/science/project/files-tree lists a registered project and refuses others', async () => {
+    const created = await post('/api/science/projects', { name: 'Trees Test Project' });
+    expect(created.status).toBe(201);
+    const { project } = (await created.json()) as { project: { id: string; workspacePath: string } };
+
+    const noDir = await get('/api/science/project/files-tree');
+    expect(noDir.status).toBe(400);
+
+    const ok = await get(
+      `/api/science/project/files-tree?dir=${encodeURIComponent(project.workspacePath)}`,
+    );
+    expect(ok.status).toBe(200);
+    const body = (await ok.json()) as { ok: boolean; files: Array<{ name: string; type: string }> };
+    expect(body.ok).toBe(true);
+    expect(Array.isArray(body.files)).toBe(true);
+
+    // An arbitrary directory outside any project must not be readable.
+    const outside = await get('/api/science/project/files-tree?dir=C%3A%5CWindows');
+    expect(outside.status).toBe(404);
+  });
 });

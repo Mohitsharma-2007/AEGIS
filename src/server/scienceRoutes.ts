@@ -4,8 +4,11 @@ import { AegisScienceEngine } from './science.js';
 import {
   listOpenScienceConnectors,
   listOpenScienceSkills,
+  queryOpenScienceConnectors,
   readOpenScienceSkillContent,
 } from './openScienceConnectors.js';
+import { searchPubMedAndPreprints } from './science.js';
+import { join } from 'node:path';
 
 /**
  * Science API.
@@ -33,6 +36,14 @@ export function registerScienceRoutes(app: Hono, db: AgesMemoryDB) {
       skills: listOpenScienceSkills(),
     }),
   );
+
+  app.get('/api/science/skills/read', (c) => {
+    const id = c.req.query('id');
+    if (!id) return c.json({ ok: false, error: 'id is required' }, 400);
+    const skill = readOpenScienceSkillContent(id);
+    if (!skill) return c.json({ ok: false, error: 'Unknown skill' }, 404);
+    return c.json({ ok: true, meta: skill.meta, content: skill.content });
+  });
 
   app.get('/api/science/skills/:id', (c) => {
     const skill = readOpenScienceSkillContent(c.req.param('id'));
@@ -154,6 +165,86 @@ export function registerScienceRoutes(app: Hono, db: AgesMemoryDB) {
       experimentId: body.experimentId,
     });
     return c.json({ ok: true, plan });
+  });
+
+  // ---- Shapes the Science Studio actually calls ----
+  // The studio predates these routes, so its client uses different names for the
+  // same data. These handlers map its request shape onto the engine rather than
+  // making the UI speak a new dialect.
+
+  app.post('/api/science/connectors/search', async (c) => {
+    const body = (await c.req.json().catch(() => ({}))) as {
+      query?: string;
+      connectorIds?: string[];
+      domain?: string;
+      limitPerConnector?: number;
+    };
+    if (!body.query || !body.query.trim()) {
+      return c.json({ ok: false, error: 'query is required' }, 400);
+    }
+    const { hits, queried } = await queryOpenScienceConnectors({
+      query: body.query,
+      connectorIds: body.connectorIds,
+      domain: body.domain as never,
+      limitPerConnector: body.limitPerConnector,
+    });
+    return c.json({ ok: true, hits, queried });
+  });
+
+  app.post('/api/science/datasets/papers', async (c) => {
+    const body = (await c.req.json().catch(() => ({}))) as { query?: string; limit?: number };
+    if (!body.query || !body.query.trim()) {
+      return c.json({ ok: false, error: 'query is required' }, 400);
+    }
+    const citations = await searchPubMedAndPreprints(body.query, Math.max(2, Math.min(8, body.limit || 6)));
+    // Map the citation records onto the paper-dataset shape the studio renders.
+    const papers = citations.map((cit, index) => ({
+      id: cit.externalId || `paper-${index}`,
+      source: /arxiv/i.test(cit.source)
+        ? 'arXiv'
+        : /europe/i.test(cit.source)
+          ? 'Europe PMC'
+          : /openalex/i.test(cit.source)
+            ? 'OpenAlex'
+            : 'PubMed',
+      title: cit.title,
+      authors: String(cit.authorsOrSponsor || '')
+        .split(/[,;]/)
+        .map((a) => a.trim())
+        .filter(Boolean),
+      year: Number.parseInt(String(cit.yearOrStatus || '').slice(0, 4), 10) || null,
+      venue: cit.source,
+      citations: 0,
+      abstract: cit.abstractOrSummary || '',
+      url: cit.url,
+    }));
+    return c.json({ ok: true, papers });
+  });
+
+  app.get('/api/science/project/files-tree', (c) => {
+    const dir = c.req.query('dir');
+    if (!dir) return c.json({ ok: false, error: 'dir is required' }, 400);
+    // Only list a directory that belongs to a registered project. This avoids
+    // turning the route into an arbitrary filesystem reader.
+    const project = db
+      .listScienceProjects()
+      .find((p) => p.workspacePath && p.workspacePath.replace(/\\/g, '/') === dir.replace(/\\/g, '/'));
+    if (!project) return c.json({ ok: false, error: 'Unknown project directory' }, 404);
+    try {
+      engine.ensureProjectWorkspace(project);
+      const files = engine.listProjectFiles(project).map((entry) => ({
+        name: entry.name,
+        path: entry.relPath,
+        absolute: join(project.workspacePath, entry.relPath),
+        type: entry.kind === 'dir' ? 'directory' : 'file',
+      }));
+      return c.json({ ok: true, files });
+    } catch (err) {
+      return c.json(
+        { ok: false, error: err instanceof Error ? err.message : 'Could not list directory' },
+        500,
+      );
+    }
   });
 
   // ---- Compute (real execution; :4325 worker first, then local python) ----
