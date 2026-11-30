@@ -1,5 +1,4 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { requestJsonGuarded } from './unavailableFeatures.js';
 import { Activity, Download, FlaskConical, Loader2, Pause, Play, RotateCcw, Cpu } from 'lucide-react';
 
 export interface DiseaseProfile {
@@ -71,9 +70,6 @@ export const ScienceAtlasReportAndCellLab: React.FC<Props> = ({
   const [selectedCluster, setSelectedCluster] = useState(ATLAS_CLUSTERS[0]);
 
   // Disease -> Protein -> Cell Lab state
-  const [diseaseInput, setDiseaseInput] = useState('Non-Small Cell Lung Cancer EGFR');
-  const [simLoading, setSimLoading] = useState(false);
-  const [simError, setSimError] = useState('');
   const [profile, setProfile] = useState<DiseaseProfile | null>(null);
   const [drugDose, setDrugDose] = useState(65);
   const [immuneBoost, setImmuneBoost] = useState(55);
@@ -98,38 +94,6 @@ export const ScienceAtlasReportAndCellLab: React.FC<Props> = ({
       pts.push({ x, y, color, r: 0.7 + rand() * 1.1 });
     }
     return pts;
-  }, []);
-
-  const runDiseaseSimulation = async (queryOverride?: string) => {
-    const q = (queryOverride ?? diseaseInput).trim();
-    if (!q) return;
-    if (queryOverride) setDiseaseInput(queryOverride);
-    setSimLoading(true);
-    setSimError('');
-    try {
-      const out = await requestJsonGuarded('/api/science/disease/simulate', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ disease: q }),
-      });
-      if (!out.ok) {
-        setSimError(out.reason);
-        return;
-      }
-      const data = out.data as { ok?: boolean; profile?: DiseaseProfile };
-      if (data.ok && data.profile) {
-        setProfile(data.profile);
-        setDrugDose(Math.round(data.profile.cellLab.drugEfficacy * 100));
-        setImmuneBoost(Math.round(data.profile.cellLab.immuneKillRate * 100));
-        resetCellSimulation();
-      }
-    } finally {
-      setSimLoading(false);
-    }
-  };
-
-  useEffect(() => {
-    void runDiseaseSimulation('Non-Small Cell Lung Cancer EGFR');
   }, []);
 
   const resetCellSimulation = () => {
@@ -422,13 +386,6 @@ export const ScienceAtlasReportAndCellLab: React.FC<Props> = ({
                 <span className="text-[var(--ages-muted)]">→</span>
                 <span className="font-semibold text-[var(--ages-ink)] truncate">{selectedCluster.label}</span>
               </div>
-              <button
-                type="button"
-                onClick={() => onLoadPdb?.(selectedCluster.pdb, selectedCluster.uniprot)}
-                className="px-2.5 py-1 rounded-md bg-[var(--ages-accent)] hover:bg-[var(--ages-accent-hover)] text-white font-mono text-[10px] shrink-0"
-              >
-                Project 3D →
-              </button>
             </div>
           </div>
         </div>
@@ -436,59 +393,6 @@ export const ScienceAtlasReportAndCellLab: React.FC<Props> = ({
 
       {subMode === 'celllab' && (
         <div className="space-y-3">
-          {/* Disease -> Protein -> Cell Lab Input */}
-          <div className="rounded-xl bg-[#141418] border border-white/[0.08] p-3 space-y-2.5">
-            <div className="flex items-center justify-between gap-2">
-              <div className="inline-flex items-center gap-1.5 text-xs font-medium text-[#ededef]">
-                <FlaskConical className="w-3.5 h-3.5 text-[#d96b52]" />
-                <span>Disease → Protein Reaction → Cell Lab (PhysiCell)</span>
-              </div>
-              <span className="font-mono text-[9.5px] text-teal-400">Multicellular Physics</span>
-            </div>
-
-            <form
-              onSubmit={(e) => {
-                e.preventDefault();
-                void runDiseaseSimulation();
-              }}
-              className="flex gap-1.5"
-            >
-              <input
-                value={diseaseInput}
-                onChange={(e) => setDiseaseInput(e.target.value)}
-                placeholder="Enter disease (e.g. Lung Cancer EGFR, KRAS G12C, Sickle Cell, Alzheimer's, TP53)..."
-                className="flex-1 px-2.5 py-1.5 rounded-lg bg-[#0d0d10] border border-white/[0.08] text-xs text-[#ededef] focus:outline-none focus:border-[#d96b52]/50"
-              />
-              <button
-                type="submit"
-                disabled={simLoading}
-                className="px-3 py-1.5 rounded-lg bg-[#d96b52] hover:bg-[#e47c64] text-white text-xs font-medium inline-flex items-center gap-1 shrink-0"
-              >
-                {simLoading ? <Loader2 className="w-3 h-3 animate-spin" /> : <Cpu className="w-3 h-3" />}
-                <span>Simulate</span>
-              </button>
-            </form>
-
-            {simError && (
-              <div className="rounded-lg bg-amber-500/10 border border-amber-500/30 px-2.5 py-2 text-[10.5px] text-amber-200 leading-snug">
-                {simError}
-              </div>
-            )}
-
-            <div className="flex flex-wrap gap-1">
-              {['Lung Cancer EGFR', 'KRAS G12C', 'Sickle Cell', "Alzheimer's", 'TP53 Breast'].map((d) => (
-                <button
-                  key={d}
-                  type="button"
-                  onClick={() => void runDiseaseSimulation(d)}
-                  className="px-2 py-0.5 rounded bg-white/[0.05] hover:bg-white/[0.1] text-[10px] text-[#c4c4ce]"
-                >
-                  {d}
-                </button>
-              ))}
-            </div>
-          </div>
-
           {profile && (
             <>
               {/* Protein Structural Reaction Card */}

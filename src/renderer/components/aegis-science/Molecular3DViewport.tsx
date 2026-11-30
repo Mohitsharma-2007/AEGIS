@@ -1,5 +1,4 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { requestJsonGuarded } from './unavailableFeatures.js';
 import * as THREE from 'three';
 import { Dna, Download, Loader2, Play, RotateCcw, Search, Cpu } from 'lucide-react';
 
@@ -152,128 +151,15 @@ export const Molecular3DViewport: React.FC<Molecular3DViewportProps> = ({
   const [lightBg, setLightBg] = useState(false);
   const [renderStyle, setRenderStyle] = useState<RenderStyle>('cartoon');
   const [colorScheme, setColorScheme] = useState<ColorScheme>('chai');
-  const [pdbInput, setPdbInput] = useState('1M17');
-  const [uniprotInput, setUniprotInput] = useState('P00533');
   const [livePdb, setLivePdb] = useState<string>('');
   const [liveTitle, setLiveTitle] = useState<string>('Chai-1 Protein + DNA + Small-Molecule Complex');
   const [liveModelTag, setLiveModelTag] = useState<string>('Chai-1 Complex');
   const [meanPlddt, setMeanPlddt] = useState<number>(91.2);
-  const [loadingRemote, setLoadingRemote] = useState(false);
-  const [remoteErr, setRemoteErr] = useState('');
   const [nodeCount, setNodeCount] = useState(0);
 
   const spinRef = useRef(true);
   spinRef.current = autoSpin;
   const dragRef = useRef({ down: false, x: 0, y: 0, rotX: 0.22, rotY: 0.35, zoom: 18 });
-
-  const fetchRcsbPdb = async (idRaw: string) => {
-    const id = idRaw.trim().toUpperCase().slice(0, 4);
-    if (id.length !== 4) return;
-    setLoadingRemote(true);
-    setRemoteErr('');
-    try {
-      const out = await requestJsonGuarded(`/api/science/pdb/${encodeURIComponent(id)}`);
-      if (!out.ok) {
-        setRemoteErr(out.reason);
-        return;
-      }
-      const res = out.data as { ok?: boolean; pdb?: string; error?: string };
-      if (res.ok && res.pdb) {
-        setLivePdb(res.pdb);
-        setPdbInput(id);
-        setLiveModelTag(`RCSB PDB · ${id}`);
-        onModeChange?.('pdb');
-      } else {
-        setRemoteErr(res.error || `Could not fetch PDB ${id}`);
-      }
-    } catch (err) {
-      setRemoteErr(err instanceof Error ? err.message : 'PDB fetch failed');
-    } finally {
-      setLoadingRemote(false);
-    }
-  };
-
-  const fetchAlphaFold = async (uidRaw?: string) => {
-    const uid = (uidRaw || uniprotInput).trim().toUpperCase();
-    if (uid.length < 4) return;
-    setLoadingRemote(true);
-    setRemoteErr('');
-    try {
-      const out = await requestJsonGuarded(`/api/science/alphafold/${encodeURIComponent(uid)}`);
-      if (!out.ok) {
-        setRemoteErr(out.reason);
-        return;
-      }
-      const res = out.data as {
-        ok?: boolean;
-        pdb?: string;
-        description?: string;
-        meanPlddt?: number;
-        error?: string;
-      };
-      if (res.ok && res.pdb) {
-        setLivePdb(res.pdb);
-        setUniprotInput(uid);
-        setLiveTitle(res.description || `AlphaFold 2 · ${uid}`);
-        setLiveModelTag(`AlphaFold 2 · ${uid}`);
-        setColorScheme('plddt');
-        if (res.meanPlddt) {
-          setMeanPlddt(res.meanPlddt);
-          onMetricsChange?.({ plddt: res.meanPlddt, model: `AlphaFold 2 (${uid})` });
-        }
-        onModeChange?.('pdb');
-      } else {
-        setRemoteErr(res.error || `AlphaFold DB lookup failed for ${uid}`);
-      }
-    } catch (err) {
-      setRemoteErr(err instanceof Error ? err.message : 'AlphaFold DB error');
-    } finally {
-      setLoadingRemote(false);
-    }
-  };
-
-  const runEsmFold = async () => {
-    const seq = (sequence || 'GSGMDKKSIGLAAKVGQRLVDQIEKLG').replace(/[^ACDEFGHIKLMNPQRSTVWY]/gi, '').toUpperCase();
-    setLoadingRemote(true);
-    setRemoteErr('');
-    try {
-      const out = await requestJsonGuarded('/api/science/fold/esmfold', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ sequence: seq.length >= 12 ? seq : 'GSGMDKKSIGLAAKVGQRLVDQIEKLGVKFSLTPDGL' }),
-      });
-      if (!out.ok) {
-        setRemoteErr(out.reason);
-        return;
-      }
-      const res = out.data as { ok?: boolean; pdb?: string; meanPlddt?: number; error?: string };
-      if (res.ok && res.pdb) {
-        setLivePdb(res.pdb);
-        setLiveTitle(`Meta ESMFold Predicted Structure (${seq.length} aa)`);
-        setLiveModelTag('Meta ESMFold (ESM-2)');
-        setColorScheme('plddt');
-        const p = res.meanPlddt || 85.4;
-        setMeanPlddt(p);
-        onMetricsChange?.({ plddt: p, model: 'Meta ESMFold (ESM-2)' });
-        onModeChange?.('pdb');
-      } else {
-        setRemoteErr(res.error || 'ESMFold prediction failed');
-      }
-    } catch (err) {
-      setRemoteErr(err instanceof Error ? err.message : 'ESMFold error');
-    } finally {
-      setLoadingRemote(false);
-    }
-  };
-
-  useEffect(() => {
-    if (externalUniprotId) {
-      setUniprotInput(externalUniprotId);
-    }
-    if (externalPdbId) {
-      void fetchRcsbPdb(externalPdbId);
-    }
-  }, [externalPdbId, externalUniprotId]);
 
   const effectivePdb = pdbText && pdbText.includes('ATOM') ? pdbText : livePdb;
 
@@ -622,74 +508,6 @@ export const Molecular3DViewport: React.FC<Molecular3DViewportProps> = ({
         </div>
       </div>
 
-      {/* Live Foundation Model Bar: RCSB PDB + AlphaFold 2 DB + Meta ESMFold */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5 text-[10.5px]">
-        <div className="flex items-center gap-1">
-          <input
-            value={pdbInput}
-            onChange={(e) => setPdbInput(e.target.value.toUpperCase().slice(0, 4))}
-            onKeyDown={(e) => { if (e.key === 'Enter') void fetchRcsbPdb(pdbInput); }}
-            placeholder="PDB ID (1M17)"
-            className="w-20 px-2 py-1 rounded-lg bg-[#0d0d10] border border-white/[0.08] font-mono text-[10.5px] text-[#ededef]"
-          />
-          <button
-            type="button"
-            disabled={loadingRemote}
-            onClick={() => void fetchRcsbPdb(pdbInput)}
-            className="flex-1 inline-flex items-center justify-center gap-1 px-2 py-1 rounded-lg bg-white/[0.06] hover:bg-white/[0.12] text-[#ededef]"
-          >
-            <Search className="w-3 h-3 text-[#d96b52]" />
-            <span>RCSB PDB</span>
-          </button>
-        </div>
-
-        <div className="flex items-center gap-1">
-          <input
-            value={uniprotInput}
-            onChange={(e) => setUniprotInput(e.target.value.toUpperCase().slice(0, 12))}
-            onKeyDown={(e) => { if (e.key === 'Enter') void fetchAlphaFold(); }}
-            placeholder="UniProt (P00533)"
-            className="w-24 px-2 py-1 rounded-lg bg-[#0d0d10] border border-white/[0.08] font-mono text-[10.5px] text-[#ededef]"
-          />
-          <button
-            type="button"
-            disabled={loadingRemote}
-            onClick={() => void fetchAlphaFold()}
-            className="flex-1 inline-flex items-center justify-center gap-1 px-2 py-1 rounded-lg bg-teal-500/15 hover:bg-teal-500/25 border border-teal-500/30 text-teal-300"
-          >
-            {loadingRemote ? <Loader2 className="w-3 h-3 animate-spin" /> : <Cpu className="w-3 h-3" />}
-            <span>AlphaFold 2</span>
-          </button>
-        </div>
-      </div>
-
-      {/* Plain-English Beginner Guide Strip */}
-      <div className="rounded-lg bg-white/[0.03] border border-white/[0.06] px-2.5 py-1.5 flex flex-wrap items-center justify-between gap-2 text-[10px] text-[#9898a1]">
-        <span>Pick any molecule below, drag to rotate in 3D, or paste a sequence and click <strong className="text-[#ededef]">Fold (ESM-2)</strong>.</span>
-        <div className="flex items-center gap-2 font-mono text-[9px]">
-          <span className="inline-flex items-center gap-1"><span className="w-2 h-2 rounded-full bg-[#89aad8]" />Protein</span>
-          <span className="inline-flex items-center gap-1"><span className="w-2 h-2 rounded-full bg-[#e6846c]" />DNA/RNA</span>
-          <span className="inline-flex items-center gap-1"><span className="w-2 h-2 rounded-full bg-[#fbbf24]" />Drug</span>
-        </div>
-      </div>
-
-      {/* Quick Experimental Presets */}
-      <div className="flex flex-wrap gap-1">
-        {PDB_PRESETS.map((p) => (
-          <button
-            key={p.id}
-            type="button"
-            onClick={() => void fetchRcsbPdb(p.id)}
-            title={p.note}
-            className="px-2 py-0.5 rounded bg-white/[0.05] hover:bg-white/[0.11] text-[10px] text-[#c4c4ce] font-mono transition"
-          >
-            {p.label}
-          </button>
-        ))}
-      </div>
-
-      {remoteErr && <div className="text-[10.5px] text-rose-300">{remoteErr}</div>}
-
       {/* Publication-Grade Three.js WebGL Viewport */}
       <div className="relative rounded-xl overflow-hidden border border-white/[0.09] bg-[#060709]">
         <div
@@ -760,7 +578,7 @@ export const Molecular3DViewport: React.FC<Molecular3DViewportProps> = ({
                 if (!url) return;
                 const a = document.createElement('a');
                 a.href = url;
-                a.download = `aegis-3d-${pdbInput || mode}.png`;
+                a.download = `aegis-3d-${mode}.png`;
                 a.click();
               }}
               className="font-mono text-[9.5px] px-2 py-0.5 rounded bg-black/70 hover:bg-black text-[#d4d4dc] border border-white/[0.1] inline-flex items-center gap-1"
@@ -799,16 +617,6 @@ export const Molecular3DViewport: React.FC<Molecular3DViewportProps> = ({
             placeholder="Amino acid or DNA/RNA sequence..."
             className="flex-1 px-2.5 py-1.5 rounded-lg bg-[#0d0d10] border border-white/[0.08] font-mono text-[10.5px] text-[#ededef]"
           />
-          <button
-            type="button"
-            disabled={loadingRemote}
-            onClick={() => void runEsmFold()}
-            className="px-2.5 py-1.5 rounded-lg bg-[#d96b52] hover:bg-[#e47c64] text-white text-[11px] font-medium shrink-0 inline-flex items-center gap-1"
-            title="Predict live 3D atomic coordinates with Meta ESMFold (ESM-2)"
-          >
-            {loadingRemote ? <Loader2 className="w-3 h-3 animate-spin" /> : <Cpu className="w-3 h-3" />}
-            <span>Fold (ESM-2)</span>
-          </button>
         </div>
         <div className="flex items-center justify-between gap-2 text-[10.5px] text-[#8c8c96]">
           <span>Sampling residues: <strong className="font-mono text-[#ededef]">{sampleCount}</strong></span>

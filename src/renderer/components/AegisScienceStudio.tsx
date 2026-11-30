@@ -1,5 +1,4 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { requestJsonGuarded } from './aegis-science/unavailableFeatures.js';
 import {
   Activity,
   ArrowLeft,
@@ -106,7 +105,6 @@ type RightPaneTab =
   | 'files'
   | 'results'
   | 'datasets'
-  | 'terminal'
   | 'chemistry3d'
   | 'compute'
   | 'autoresearch'
@@ -117,7 +115,6 @@ const RIGHT_TAB_LABELS: Record<RightPaneTab, string> = {
   files: 'Files',
   results: 'Results',
   datasets: 'Datasets',
-  terminal: 'Terminal',
   chemistry3d: 'Synthesizing Science',
   compute: 'Compute',
   autoresearch: 'Autoresearch',
@@ -295,14 +292,6 @@ export const AegisScienceStudio: React.FC<AegisScienceStudioProps> = ({
     [selectedFile],
   );
 
-  // Terminal surface (OpenScience inspector parity)
-  const [terminalLines, setTerminalLines] = useState<TerminalLine[]>([]);
-  const [terminalInput, setTerminalInput] = useState('');
-  const [terminalBusy, setTerminalBusy] = useState(false);
-  const [terminalCwd, setTerminalCwd] = useState('');
-  const terminalSeq = useRef(0);
-  const terminalEndRef = useRef<HTMLDivElement | null>(null);
-
   // 3D Molecular, Chai-1 / AlphaFold 2 / ESMFold & BioNeMo
   const [molMode, setMolMode] = useState<MoleculeMode>('complex');
   const [molSequence, setMolSequence] = useState('GSGMDKKSIGLAAKVGQRLVDQIEKLGVKFSLTPDGL');
@@ -311,14 +300,6 @@ export const AegisScienceStudio: React.FC<AegisScienceStudioProps> = ({
   const [extUniprotId, setExtUniprotId] = useState<string | null>(null);
   const [molMetrics, setMolMetrics] = useState({ plddt: 91.2, model: 'Chai-1 + Meta ESM-2 + AlphaFold 2' });
   const [molSamples, setMolSamples] = useState(16);
-  const [bioTools, setBioTools] = useState<Array<{ id: string; name: string; category: string; description: string; homepage: string; topics: string[] }>>([]);
-  const [bioToolsQuery, setBioToolsQuery] = useState('');
-  const [bioToolsLoading, setBioToolsLoading] = useState(false);
-  const [bioToolsNote, setBioToolsNote] = useState('');
-  const [bionemoAdapters, setBionemoAdapters] = useState<BioNeMoAdapterMeta[]>([]);
-  const [selectedBioAdapter, setSelectedBioAdapter] = useState('boltz2');
-  const [bionemoOutput, setBionemoOutput] = useState('');
-  const [bionemoBusy, setBionemoBusy] = useState(false);
 
   // Live OpenScience DB connectors
   const [connectors, setConnectors] = useState<OpenScienceConnectorMeta[]>([]);
@@ -420,7 +401,6 @@ export const AegisScienceStudio: React.FC<AegisScienceStudioProps> = ({
       }
       if (Array.isArray(catalog.connectors)) setConnectors(catalog.connectors);
       if (Array.isArray(catalog.skills)) setSkills(catalog.skills);
-      if (Array.isArray(catalog.bionemo)) setBionemoAdapters(catalog.bionemo);
       // Aegis Science Source catalog
       try {
         setCatalogLoading(true);
@@ -481,32 +461,6 @@ export const AegisScienceStudio: React.FC<AegisScienceStudioProps> = ({
   }, [pendingPanel, onPendingPanelHandled, setRightPaneOpen]);
 
   // Pre-load curated + live bio.tools catalog when Datasets tab opens
-  const searchBioTools = useCallback(async (q = '') => {
-    setBioToolsLoading(true);
-    try {
-      const out = await requestJsonGuarded('/api/science/biotools/search', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ query: q, limit: 8 }),
-      });
-      if (!out.ok) {
-        setBioToolsNote(out.reason);
-        setBioTools([]);
-        return;
-      }
-      setBioToolsNote('');
-      const data = out.data as { ok?: boolean; tools?: typeof bioTools };
-      if (data.ok && Array.isArray(data.tools)) setBioTools(data.tools);
-    } finally {
-      setBioToolsLoading(false);
-    }
-  }, []);
-
-  useEffect(() => {
-    if (rightTab === 'datasets' && bioTools.length === 0) {
-      void searchBioTools('');
-    }
-  }, [rightTab, bioTools.length, searchBioTools]);
 
   const loadAllProjectFiles = useCallback(async (proj: OsProject): Promise<OsFileNode[]> => {
     if (proj.worktree) {
@@ -714,8 +668,6 @@ export const AegisScienceStudio: React.FC<AegisScienceStudioProps> = ({
     setActiveProject(proj);
     setSelectedFile(null);
     setErrorBanner('');
-    setTerminalCwd(proj.worktree || '');
-    setTerminalLines([]);
     await refreshProjectWorkspace(proj);
   };
 
@@ -914,76 +866,6 @@ export const AegisScienceStudio: React.FC<AegisScienceStudioProps> = ({
       setKernelOut(`[${res.engine || 'python'} · ${res.durationMs ?? 0}ms]\n${res.stdout || ''}${res.stderr ? `\n--- STDERR ---\n${res.stderr}` : ''}`);
     } finally {
       setKernelRunning(false);
-    }
-  };
-
-  const handleRunTerminal = async (rawCommand?: string) => {
-    const command = (rawCommand ?? terminalInput).trim();
-    if (!command) return;
-    setTerminalInput('');
-    setTerminalBusy(true);
-    setTerminalLines((prev) => [
-      ...prev,
-      { id: terminalSeq.current++, kind: 'command', text: command },
-    ]);
-    try {
-      const out = await requestJsonGuarded('/api/science/terminal', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ command, cwd: activeProject?.worktree, timeoutMs: 45000 }),
-      });
-      if (!out.ok) {
-        setTerminalLines((prev) => [
-          ...prev,
-          { id: terminalSeq.current++, kind: 'stderr', text: out.reason },
-        ]);
-        return;
-      }
-      const res = out.data as {
-        stdout?: string;
-        stderr?: string;
-        exitCode?: number;
-        durationMs?: number;
-        cwd?: string;
-      };
-      const additions: TerminalLine[] = [];
-      if (res.stdout) additions.push({ id: terminalSeq.current++, kind: 'stdout', text: String(res.stdout) });
-      if (res.stderr) additions.push({ id: terminalSeq.current++, kind: 'stderr', text: String(res.stderr) });
-      additions.push({
-        id: terminalSeq.current++,
-        kind: 'meta',
-        text: `exit ${res.exitCode ?? 0} · ${res.durationMs ?? 0}ms · ${res.cwd || ''}`,
-      });
-      setTerminalLines((prev) => [...prev, ...additions]);
-      if (res.cwd) setTerminalCwd(String(res.cwd));
-    } catch (err) {
-      setTerminalLines((prev) => [
-        ...prev,
-        { id: terminalSeq.current++, kind: 'stderr', text: err instanceof Error ? err.message : 'Command failed' },
-      ]);
-    } finally {
-      setTerminalBusy(false);
-      requestAnimationFrame(() => terminalEndRef.current?.scrollIntoView({ behavior: 'smooth' }));
-    }
-  };
-
-  const handleDispatchBioNeMo = async () => {
-    setBionemoBusy(true);
-    setBionemoOutput('');
-    try {
-      const out = await requestJsonGuarded('/api/science/bionemo/dispatch', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ adapterId: selectedBioAdapter }),
-      });
-      if (!out.ok) {
-        setBionemoOutput(out.reason);
-        return;
-      }
-      const data = out.data as { message?: string; response?: unknown };
-      setBionemoOutput(`${data.message || 'Completed'}${data.response ? `\n\n${JSON.stringify(data.response, null, 2).slice(0, 2000)}` : ''}`);
-    } finally {
-      setBionemoBusy(false);
     }
   };
 
@@ -1237,7 +1119,6 @@ export const AegisScienceStudio: React.FC<AegisScienceStudioProps> = ({
                 ['datasets', 'Research Datasets', <Database key="wd" className="w-3.5 h-3.5" />],
                 ['chemistry3d', 'Synthesizing Science', <Dna key="ws" className="w-3.5 h-3.5" />],
                 ['compute', 'Compute Kernel', <Cpu key="wc" className="w-3.5 h-3.5" />],
-                ['terminal', 'Project Shell', <Terminal key="wt" className="w-3.5 h-3.5" />],
                 ['autoresearch', 'Autoresearch', <Activity key="wa" className="w-3.5 h-3.5" />],
                 ['trace', 'Trace', <History key="wh" className="w-3.5 h-3.5" />],
               ] as Array<[RightPaneTab, string, React.ReactNode]>).map(([id, label, icon]) => {
@@ -1594,7 +1475,6 @@ export const AegisScienceStudio: React.FC<AegisScienceStudioProps> = ({
                   {rightTab === 'datasets' && <Database className="w-3.5 h-3.5 text-[#d96b52]" />}
                   {rightTab === 'chemistry3d' && <Dna className="w-3.5 h-3.5 text-[#d96b52]" />}
                   {rightTab === 'compute' && <Cpu className="w-3.5 h-3.5 text-[#d96b52]" />}
-                  {rightTab === 'terminal' && <Terminal className="w-3.5 h-3.5 text-[#d96b52]" />}
                   {rightTab === 'autoresearch' && <Activity className="w-3.5 h-3.5 text-[#d96b52]" />}
                   {rightTab === 'trace' && <History className="w-3.5 h-3.5 text-[#d96b52]" />}
                   <span>{RIGHT_TAB_LABELS[rightTab]}</span>
@@ -1607,10 +1487,9 @@ export const AegisScienceStudio: React.FC<AegisScienceStudioProps> = ({
                     <button type="button" onClick={() => setRightTab('results')} className={`px-2 py-0.5 rounded transition ${rightTab === 'results' ? 'bg-white/[0.1] text-[#ededef]' : 'text-[#7c7c85] hover:text-[#ededef]'}`}>Results</button>
                   </div>
                 )}
-                {(rightTab === 'compute' || rightTab === 'terminal' || rightTab === 'trace') && (
+                {(rightTab === 'compute' || rightTab === 'trace') && (
                   <div className="inline-flex rounded-md bg-[#0d0d10] border border-white/[0.07] p-0.5 text-[10.5px]">
                     <button type="button" onClick={() => setRightTab('compute')} className={`px-2 py-0.5 rounded transition ${rightTab === 'compute' ? 'bg-white/[0.1] text-[#ededef]' : 'text-[#7c7c85] hover:text-[#ededef]'}`}>Kernel</button>
-                    <button type="button" onClick={() => setRightTab('terminal')} className={`px-2 py-0.5 rounded transition ${rightTab === 'terminal' ? 'bg-white/[0.1] text-[#ededef]' : 'text-[#7c7c85] hover:text-[#ededef]'}`}>Shell</button>
                     <button type="button" onClick={() => setRightTab('trace')} className={`px-2 py-0.5 rounded transition ${rightTab === 'trace' ? 'bg-white/[0.1] text-[#ededef]' : 'text-[#7c7c85] hover:text-[#ededef]'}`}>Trace</button>
                   </div>
                 )}
@@ -2001,61 +1880,7 @@ export const AegisScienceStudio: React.FC<AegisScienceStudioProps> = ({
                 )}
               </div>
 
-              {/* bio.tools + Chai-1 / Meta ESM / AlphaFold 2 / PhysiCell Scientific Tools Registry */}
-              <div className="rounded-xl bg-[#141418] border border-white/[0.075] p-3 space-y-2.5">
-                <div className="flex items-center justify-between">
-                  <span className="text-xs font-medium text-[#ededef]">bio.tools &amp; Foundation Models</span>
-                  <span className="font-mono text-[9.5px] text-teal-400">bio.tools · Chai-1 · ESM-2 · PhysiCell</span>
-                </div>
-                <form
-                  onSubmit={(e) => {
-                    e.preventDefault();
-                    void searchBioTools(bioToolsQuery);
-                  }}
-                  className="flex gap-1.5"
-                >
-                  <input
-                    value={bioToolsQuery}
-                    onChange={(e) => setBioToolsQuery(e.target.value)}
-                    placeholder="Search 30,000+ bio.tools (e.g. docking, RNA-seq, BLAST, folding)..."
-                    className="flex-1 px-2.5 py-1.5 rounded-lg bg-[#0d0d10] border border-white/[0.08] text-xs text-[#ededef] focus:outline-none focus:border-[#d96b52]/50"
-                  />
-                  <button type="submit" disabled={bioToolsLoading} className="px-2.5 py-1.5 rounded-lg bg-white/[0.07] hover:bg-white/[0.13] text-[#ededef] text-xs">
-                    {bioToolsLoading ? <Loader2 className="w-3 h-3 animate-spin" /> : 'Search'}
-                  </button>
-                </form>
-                {bioToolsNote && (
-                  <div className="rounded-lg bg-amber-500/10 border border-amber-500/30 px-2.5 py-2 text-[10.5px] text-amber-200 leading-snug">
-                    {bioToolsNote}
-                  </div>
-                )}
-                <div className="space-y-1.5">
-                  {bioTools.map((t) => (
-                    <div key={t.id} className="rounded-lg bg-[#0d0d10] border border-white/[0.06] p-2 space-y-1">
-                      <div className="flex items-center justify-between gap-2">
-                        <span className="text-[11.5px] font-medium text-[#ededef] truncate">{t.name}</span>
-                        <span className="font-mono text-[9px] px-1.5 py-0.5 rounded bg-teal-500/10 text-teal-300 shrink-0">{t.category}</span>
-                      </div>
-                      <p className="text-[10.5px] text-[#8c8c96] line-clamp-2 leading-snug">{t.description}</p>
-                      <div className="flex items-center justify-between gap-2 pt-0.5">
-                        <a href={t.homepage} target="_blank" rel="noreferrer" className="text-[10px] text-[#9898a1] hover:text-[#ededef] inline-flex items-center gap-1">
-                          <ExternalLink className="w-2.5 h-2.5" /> Open
-                        </a>
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setAttachedContext((prev) => [...prev, { kind: 'skill', label: t.name, body: `${t.name} (${t.category}): ${t.description} — ${t.homepage}` }]);
-                            flash(`Attached ${t.name} to your session.`);
-                          }}
-                          className="text-[10px] text-[#f09b87] hover:underline"
-                        >
-                          + Use Tool
-                        </button>
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              </div>
+
             </div>
           )}
 
@@ -2091,11 +1916,6 @@ export const AegisScienceStudio: React.FC<AegisScienceStudioProps> = ({
                     activeSequence={molSequence}
                     activePlddt={molMetrics.plddt}
                     activeModelName={molMetrics.model}
-                    onLoadPdb={(pdbId, uniprotId) => {
-                      setExtPdbId(pdbId);
-                      if (uniprotId) setExtUniprotId(uniprotId);
-                      setMolMode('pdb');
-                    }}
                     onSendToChat={(text) => {
                       setPrompt(text);
                       composerRef.current?.focus();
@@ -2103,21 +1923,7 @@ export const AegisScienceStudio: React.FC<AegisScienceStudioProps> = ({
                     }}
                   />
 
-                  <div className="rounded-xl bg-[#141418] border border-white/[0.075] p-3 space-y-2.5 text-xs">
-                    <div className="flex items-center justify-between">
-                      <span className="font-medium text-[#ededef]">NVIDIA BioNeMo NIM (10 Models)</span>
-                      <span className="font-mono text-[9.5px] text-[#d96b52]">BYOK</span>
-                    </div>
-                    <select value={selectedBioAdapter} onChange={(e) => setSelectedBioAdapter(e.target.value)} className="w-full px-2.5 py-1.5 rounded-lg bg-[#0d0d10] border border-white/[0.08] text-xs text-[#ededef]">
-                      {bionemoAdapters.map((b) => (
-                        <option key={b.id} value={b.id}>{b.name} — {b.category}</option>
-                      ))}
-                    </select>
-                    <button type="button" disabled={bionemoBusy} onClick={() => void handleDispatchBioNeMo()} className="w-full py-1.5 rounded-lg bg-white/[0.08] hover:bg-white/[0.14] text-[#ededef] font-medium">{bionemoBusy ? 'Running...' : 'Run BioNeMo Runner'}</button>
-                    {bionemoOutput && (
-                      <pre className="rounded-lg bg-[#0b0b0e] border border-white/[0.07] p-2 font-mono text-[10.5px] text-[#c4c4ce] whitespace-pre-wrap max-h-32 overflow-y-auto">{bionemoOutput}</pre>
-                    )}
-                  </div>
+
                 </>
               }
             />
@@ -2184,42 +1990,6 @@ export const AegisScienceStudio: React.FC<AegisScienceStudioProps> = ({
                     </button>
                   ))}
                 </div>
-              </div>
-            </div>
-          )}
-
-          {/* TAB: TERMINAL — project shell (OpenScience inspector parity) */}
-          {rightTab === 'terminal' && (
-            <div className="flex-1 flex flex-col min-h-0">
-              <div className="px-3 py-2 border-b border-white/[0.06] flex items-center justify-between gap-2">
-                <span className="font-mono text-[10.5px] text-[#9898a1] truncate" title={terminalCwd || activeProject.worktree}>{terminalCwd || activeProject.worktree}</span>
-                <button type="button" onClick={() => setTerminalLines([])} className="p-1 rounded hover:bg-white/[0.08] text-[#9898a1] shrink-0" title="Clear terminal"><Trash2 className="w-3.5 h-3.5" /></button>
-              </div>
-              <div className="flex-1 overflow-y-auto p-3 font-mono text-[11px] space-y-1.5 leading-relaxed">
-                {terminalLines.length === 0 && (
-                  <div className="text-[#64646d]">Project terminal ready. Commands run in <span className="text-[#c4c4ce]">{activeProject.worktree}</span>.</div>
-                )}
-                {terminalLines.map((line) => (
-                  <div key={line.id} className="whitespace-pre-wrap break-words">
-                    {line.kind === 'command' && <span className="text-[#d96b52]">$ {line.text}</span>}
-                    {line.kind === 'stdout' && <span className="text-[#d4d4dc]">{line.text}</span>}
-                    {line.kind === 'stderr' && <span className="text-rose-300">{line.text}</span>}
-                    {line.kind === 'meta' && <span className="text-[#64646d]">{line.text}</span>}
-                  </div>
-                ))}
-                {terminalBusy && <div className="text-[#9898a1] inline-flex items-center gap-1.5"><Loader2 className="w-3 h-3 animate-spin" /> running…</div>}
-                <div ref={terminalEndRef} />
-              </div>
-              <div className="px-3 py-2 border-t border-white/[0.07] flex items-center gap-2">
-                <span className="font-mono text-[11px] text-[#d96b52]">$</span>
-                <input
-                  value={terminalInput}
-                  onChange={(e) => setTerminalInput(e.target.value)}
-                  onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); void handleRunTerminal(); } }}
-                  placeholder="Get-ChildItem   ·   python analysis.py   ·   git status"
-                  className="flex-1 bg-transparent font-mono text-[11.5px] text-[#ededef] placeholder-[#64646d] focus:outline-none"
-                />
-                <button type="button" disabled={terminalBusy || !terminalInput.trim()} onClick={() => void handleRunTerminal()} className="p-1.5 rounded-lg bg-[#d96b52] hover:bg-[#e47c64] disabled:opacity-40 text-white shrink-0" title="Run"><Play className="w-3 h-3" /></button>
               </div>
             </div>
           )}

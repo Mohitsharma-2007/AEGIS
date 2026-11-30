@@ -1,5 +1,4 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { requestJsonGuarded } from './unavailableFeatures.js';
 import {
   Check,
   ChevronRight,
@@ -361,43 +360,6 @@ export const AegisScienceSettingsPanels: React.FC<AegisScienceSettingsPanelsProp
     setBusy(null);
   };
 
-  const handleRegisterMCP = async (ids: string[] | null) => {
-    setBusy('mcp');
-    const out = await requestJsonGuarded('/api/science/source/mcp/register', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(ids ? { ids } : { all: true }),
-    });
-    await loadCore();
-    if (!out.ok) {
-      flash(out.reason);
-      setBusy(null);
-      return;
-    }
-    const data = out.data as {
-      registered?: Array<{ ok?: boolean; error?: string }>;
-      count?: number;
-      total?: number;
-    };
-    if (data?.registered) {
-      const ok = data.registered.filter((r) => r.ok).length;
-      flash(`Connected ${ok}/${data.registered.length} MCP server${data.registered.length === 1 ? '' : 's'} to the engine.`);
-    } else {
-      flash('MCP registration failed.');
-    }
-    setBusy(null);
-  };
-
-  const handleUnregisterMCP = async (id: string) => {
-    setBusy('mcp');
-    const out = await requestJsonGuarded(`/api/science/source/mcp/register/${encodeURIComponent(id)}`, {
-      method: 'DELETE',
-    });
-    await loadCore();
-    flash(out.ok ? `Disconnected ${id}.` : out.reason);
-    setBusy(null);
-  };
-
   const handleAddCustomMcp = async () => {
     const name = customMcp.name.trim();
     if (!name || !customMcp.command.trim()) return;
@@ -586,15 +548,6 @@ export const AegisScienceSettingsPanels: React.FC<AegisScienceSettingsPanelsProp
           <div className="space-y-3">
             <div className="flex items-center gap-2">
               <SearchInput value={mcpQuery} onChange={setMcpQuery} placeholder="Search MCP servers..." />
-              <button
-                type="button"
-                disabled={busy !== null}
-                onClick={() => void handleRegisterMCP(null)}
-                className="shrink-0 inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-[var(--ages-accent-tint)] hover:opacity-90 border border-[var(--ages-accent)]/35 text-[var(--ages-accent)] text-xs disabled:opacity-40 transition"
-              >
-                {busy === 'mcp' ? <Loader2 className="w-3 h-3 animate-spin" /> : <Compass className="w-3 h-3" />}
-                <span>Connect All</span>
-              </button>
             </div>
             <div className="flex items-center justify-between text-[11px] text-[var(--ages-secondary)]">
               <span>{mcpConnectedCount} connected · {Object.keys(mcpLive).length} configured on engine</span>
@@ -644,26 +597,6 @@ export const AegisScienceSettingsPanels: React.FC<AegisScienceSettingsPanelsProp
                             {m.category} · {live?.status || 'not connected'}{live?.error ? ` — ${live.error}` : ''}
                           </div>
                         </div>
-                      </div>
-                      <div className="flex items-center gap-1.5 shrink-0">
-                        <button
-                          type="button"
-                          disabled={busy !== null}
-                          onClick={() => void handleRegisterMCP([m.id])}
-                          className="px-2.5 py-1 rounded bg-[var(--ages-hover)] hover:opacity-90 text-[var(--ages-ink)] text-[10px] disabled:opacity-40 transition"
-                        >
-                          {connected ? 'Reconnect' : 'Connect'}
-                        </button>
-                        {connected && (
-                          <button
-                            type="button"
-                            disabled={busy !== null}
-                            onClick={() => void handleUnregisterMCP(m.id)}
-                            className="px-2 py-1 rounded bg-rose-500/15 text-rose-300 text-[10px] disabled:opacity-40 transition"
-                          >
-                            Disconnect
-                          </button>
-                        )}
                       </div>
                     </div>
                   );
