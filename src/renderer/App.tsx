@@ -71,8 +71,20 @@ import { OnboardingModal } from './components/OnboardingModal.js';
 import { GuidedTourOverlay } from './components/GuidedTourOverlay.js';
 import { IntroVideoModal } from './components/IntroVideoModal.js';
 import { AgentLayerStudio } from './components/AgentLayerStudio.js';
+import { StudioBoundary } from './components/StudioBoundary.js';
 const AegisWhiteboard = React.lazy(() => import('../../apps/aegis-whiteboard/src/AegisWhiteboard.js').then((m) => ({ default: m.AegisWhiteboard })));
 const AegisMeeting = React.lazy(() => import('../../apps/aegis-meeting/src/AegisMeeting.js').then((m) => ({ default: m.AegisMeeting })));
+// Heavy studios are split out of the initial bundle: the workspace paints
+// first, and each studio is fetched only when its tab is opened.
+const AegisMotion = React.lazy(() =>
+  import('./components/AegisMotion.js').then((m) => ({ default: m.AegisMotion })),
+);
+const AegisSheetsDocs = React.lazy(() =>
+  import('./components/AegisSheetsDocs.js').then((m) => ({ default: m.AegisSheetsDocs })),
+);
+const AegisScienceStudio = React.lazy(() =>
+  import('./components/AegisScienceStudio.js').then((m) => ({ default: m.AegisScienceStudio })),
+);
 import { SandboxStreamCard } from './components/SandboxStreamCard.js';
 import { WorkspaceDashboardCard, type InlineDashboardSpec } from './components/WorkspaceDashboardCard.js';
 import { AegisUnifiedSettings, type UnifiedSettingsSection } from './components/AegisUnifiedSettings.js';
@@ -104,7 +116,15 @@ import type {
   BackgroundJobRecord,
 } from '../shared/types.js';
 
-type NavView = 'chat' | 'agents' | 'artifacts' | 'code' | 'extensions' | 'memory' | 'settings';
+type NavView =
+  | 'chat'
+  | 'agents'
+  | 'artifacts'
+  | 'code'
+  | 'extensions'
+  | 'memory'
+  | 'studios'
+  | 'settings';
 type DrawerTab = 'docs' | 'browser' | 'desktop' | 'command';
 type AgentsSubTab = 'fleet' | 'plugins' | 'mcp' | 'harness';
 
@@ -172,6 +192,7 @@ export const App: React.FC = () => {
 
   const [settings, setSettings] = useState<AppSettings | null>(null);
   const [showOnboarding, setShowOnboarding] = useState(false);
+  const [studioTab, setStudioTab] = useState<'motion' | 'sheets' | 'science'>('motion');
   const [showGuidedTour, setShowGuidedTour] = useState(false);
   const [showIntroVideo, setShowIntroVideo] = useState(false);
 
@@ -953,6 +974,7 @@ export const App: React.FC = () => {
     { id: 'agents', label: 'Aegis Agents', icon: <Bot className="w-3.5 h-3.5" /> },
     { id: 'extensions', label: 'Plugins', icon: <Cpu className="w-3.5 h-3.5" /> },
     { id: 'memory', label: 'Memory', icon: <Brain className="w-3.5 h-3.5" /> },
+    { id: 'studios', label: 'Studios', icon: <Layers className="w-3.5 h-3.5" /> },
     { id: 'settings', label: 'Settings', icon: <SettingsIcon className="w-3.5 h-3.5" /> },
   ];
 
@@ -1970,6 +1992,53 @@ export const App: React.FC = () => {
                 onDeleteArtifact={deleteArtifact}
                 onClearAllArtifacts={clearAllArtifacts}
               />
+            </div>
+          )}
+
+          {/* LAZY STUDIOS: Motion, Sheets & Docs, Science. Each is its own
+              dynamic import, so none of this code is in the first payload. */}
+          {view === 'studios' && (
+            <div className="flex-1 min-h-0 flex flex-col bg-[#141416]">
+              <div className="flex flex-wrap items-center gap-1 px-4 sm:px-6 py-2.5 border-b border-white/[0.07]">
+                {(
+                  [
+                    ['motion', 'Motion Studio'],
+                    ['sheets', 'Sheets & Docs'],
+                    ['science', 'Science Studio'],
+                  ] as Array<['motion' | 'sheets' | 'science', string]>
+                ).map(([id, label]) => (
+                  <button
+                    key={id}
+                    type="button"
+                    onClick={() => setStudioTab(id)}
+                    className={`px-3 py-1 rounded-md text-[11.5px] transition ${
+                      studioTab === id
+                        ? 'bg-[#d96b52]/15 text-[#f4f4f6] border border-[#d96b52]/45'
+                        : 'text-[#8c8c96] hover:text-[#ededef] hover:bg-white/[0.05] border border-transparent'
+                    }`}
+                  >
+                    {label}
+                  </button>
+                ))}
+                <span className="ml-auto text-[10.5px] text-[#5f5f68]">
+                  Loaded on demand
+                </span>
+              </div>
+              <div className="flex-1 min-h-0 overflow-hidden">
+                <StudioBoundary name={studioTab === 'motion' ? 'Motion Studio' : studioTab === 'sheets' ? 'Sheets & Docs' : 'Science Studio'}>
+                  <React.Suspense
+                    fallback={
+                      <div className="h-full flex items-center justify-center text-xs text-[#8c8c96]">
+                        Loading studio…
+                      </div>
+                    }
+                  >
+                    {studioTab === 'motion' && <AegisMotion />}
+                    {studioTab === 'sheets' && <AegisSheetsDocs />}
+                    {studioTab === 'science' && <AegisScienceStudio />}
+                  </React.Suspense>
+                </StudioBoundary>
+              </div>
             </div>
           )}
 

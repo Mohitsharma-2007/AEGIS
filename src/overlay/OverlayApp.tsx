@@ -1,6 +1,12 @@
 import React, { useEffect, useRef, useState } from 'react';
 import gsap from 'gsap';
 import {
+  applyDprTransform,
+  canvasSurface,
+  clampDpr,
+  cropBoxToImage,
+} from './drawingCoords.js';
+import {
   ArrowUpRight,
   Box,
   Check,
@@ -164,10 +170,7 @@ async function cropDataUrlRegion(
   return new Promise((resolve) => {
     const img = new Image();
     img.onload = () => {
-      const sx = Math.max(0, Math.round((box.x / Math.max(1, viewportW)) * img.width));
-      const sy = Math.max(0, Math.round((box.y / Math.max(1, viewportH)) * img.height));
-      const sw = Math.max(32, Math.min(img.width - sx, Math.round((box.w / Math.max(1, viewportW)) * img.width)));
-      const sh = Math.max(32, Math.min(img.height - sy, Math.round((box.h / Math.max(1, viewportH)) * img.height)));
+      const { sx, sy, sw, sh } = cropBoxToImage(box, viewportW, viewportH, img.width, img.height);
       const maxDim = 1024;
       const scale = Math.min(1, maxDim / Math.max(sw, sh));
       const dw = Math.max(32, Math.round(sw * scale));
@@ -417,23 +420,50 @@ export const OverlayApp: React.FC = () => {
     }).catch(() => {});
   };
 
-  // Size both canvases once on mount & resize (never inside pointer-move!)
+  // Size both canvases on mount, on resize, and whenever display scaling
+  // changes. Moving the overlay to a monitor with a different DPI otherwise
+  // leaves a stale surface behind. Never runs inside pointer-move.
   useEffect(() => {
+    let mq: MediaQueryList | null = null;
     const syncSize = () => {
+      const dpr = clampDpr(window.devicePixelRatio);
+      const vw = window.innerWidth;
+      const vh = window.innerHeight;
+      const surface = canvasSurface(vw, vh, dpr);
       for (const c of [committedCanvasRef.current, activeCanvasRef.current]) {
         if (!c) continue;
-        c.width = window.innerWidth;
-        c.height = window.innerHeight;
+        // Backing store in device pixels; the element stays at its CSS size.
+        c.width = surface.width;
+        c.height = surface.height;
+        c.style.width = `${surface.cssWidth}px`;
+        c.style.height = `${surface.cssHeight}px`;
       }
       const ctx = committedCanvasRef.current?.getContext('2d');
       if (ctx) {
-        ctx.clearRect(0, 0, window.innerWidth, window.innerHeight);
+        // Assigning width/height resets the transform, so re-apply it here.
+        applyDprTransform(ctx, dpr);
+        ctx.clearRect(0, 0, vw, vh);
         for (const m of marks) drawSingleMark(ctx, m);
       }
+      const activeCtx = activeCanvasRef.current?.getContext('2d');
+      if (activeCtx) applyDprTransform(activeCtx, dpr);
+    };
+    const onDpiChange = () => {
+      syncSize();
+      watchDpr();
+    };
+    const watchDpr = () => {
+      mq?.removeEventListener('change', onDpiChange);
+      mq = window.matchMedia(`(resolution: ${window.devicePixelRatio}dppx)`);
+      mq.addEventListener('change', onDpiChange);
     };
     syncSize();
+    watchDpr();
     window.addEventListener('resize', syncSize);
-    return () => window.removeEventListener('resize', syncSize);
+    return () => {
+      window.removeEventListener('resize', syncSize);
+      mq?.removeEventListener('change', onDpiChange);
+    };
   }, [marks]);
 
   // Redraw ONLY committed layer when marks array changes
@@ -442,7 +472,8 @@ export const OverlayApp: React.FC = () => {
     if (!canvas) return;
     const ctx = canvas.getContext('2d');
     if (!ctx) return;
-    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    applyDprTransform(ctx, window.devicePixelRatio);
+    ctx.clearRect(0, 0, window.innerWidth, window.innerHeight);
     for (const m of marks) drawSingleMark(ctx, m);
   }, [marks]);
 
@@ -452,7 +483,8 @@ export const OverlayApp: React.FC = () => {
     if (!canvas) return;
     const ctx = canvas.getContext('2d');
     if (!ctx) return;
-    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    applyDprTransform(ctx, window.devicePixelRatio);
+    ctx.clearRect(0, 0, window.innerWidth, window.innerHeight);
     if (activeMark) drawSingleMark(ctx, activeMark);
   }, [activeMark]);
 
