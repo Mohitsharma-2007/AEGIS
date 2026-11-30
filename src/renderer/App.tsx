@@ -85,6 +85,11 @@ const AegisSheetsDocs = React.lazy(() =>
 const AegisScienceStudio = React.lazy(() =>
   import('./components/AegisScienceStudio.js').then((m) => ({ default: m.AegisScienceStudio })),
 );
+// Research Studio needs the science API for its props, so it ships with a host
+// wrapper in the same on-demand chunk.
+const AegisResearchStudioHost = React.lazy(() =>
+  import('./components/ResearchStudioHost.js').then((m) => ({ default: m.ResearchStudioHost })),
+);
 import { SandboxStreamCard } from './components/SandboxStreamCard.js';
 import { WorkspaceDashboardCard, type InlineDashboardSpec } from './components/WorkspaceDashboardCard.js';
 import { AegisUnifiedSettings, type UnifiedSettingsSection } from './components/AegisUnifiedSettings.js';
@@ -192,7 +197,7 @@ export const App: React.FC = () => {
 
   const [settings, setSettings] = useState<AppSettings | null>(null);
   const [showOnboarding, setShowOnboarding] = useState(false);
-  const [studioTab, setStudioTab] = useState<'motion' | 'sheets' | 'science'>('motion');
+  const [studioTab, setStudioTab] = useState<'motion' | 'sheets' | 'research' | 'science'>('motion');
   const [showGuidedTour, setShowGuidedTour] = useState(false);
   const [showIntroVideo, setShowIntroVideo] = useState(false);
 
@@ -2004,8 +2009,9 @@ export const App: React.FC = () => {
                   [
                     ['motion', 'Motion Studio'],
                     ['sheets', 'Sheets & Docs'],
+                    ['research', 'Research Studio'],
                     ['science', 'Science Studio'],
-                  ] as Array<['motion' | 'sheets' | 'science', string]>
+                  ] as Array<['motion' | 'sheets' | 'research' | 'science', string]>
                 ).map(([id, label]) => (
                   <button
                     key={id}
@@ -2025,7 +2031,17 @@ export const App: React.FC = () => {
                 </span>
               </div>
               <div className="flex-1 min-h-0 overflow-hidden">
-                <StudioBoundary name={studioTab === 'motion' ? 'Motion Studio' : studioTab === 'sheets' ? 'Sheets & Docs' : 'Science Studio'}>
+                <StudioBoundary
+                  name={
+                    studioTab === 'motion'
+                      ? 'Motion Studio'
+                      : studioTab === 'sheets'
+                        ? 'Sheets & Docs'
+                        : studioTab === 'research'
+                          ? 'Research Studio'
+                          : 'Science Studio'
+                  }
+                >
                   <React.Suspense
                     fallback={
                       <div className="h-full flex items-center justify-center text-xs text-[#8c8c96]">
@@ -2035,6 +2051,7 @@ export const App: React.FC = () => {
                   >
                     {studioTab === 'motion' && <AegisMotion />}
                     {studioTab === 'sheets' && <AegisSheetsDocs />}
+                    {studioTab === 'research' && <AegisResearchStudioHost />}
                     {studioTab === 'science' && <AegisScienceStudio />}
                   </React.Suspense>
                 </StudioBoundary>

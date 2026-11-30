@@ -28,6 +28,7 @@ import { HybridComputerUseEngine } from './computerUse.js';
 import { AgesCustomBrowser } from './browser.js';
 import { GoogleWorkspaceCliBridge } from './gws.js';
 import { AGES_TOOL_CATALOG, executeAgesTool, type ToolContext } from './tools.js';
+import { registerScienceRoutes } from './scienceRoutes.js';
 import { AgesSubagentOrchestrator } from './subagents.js';
 import { AgesPluginManager } from './plugins.js';
 import { controlLocalMedia, getLocalSpotifyPlayback } from './media.js';
@@ -232,6 +233,8 @@ export function createAgesApp(dbPath?: string) {
     return c.json({ ok: false, error: err instanceof Error ? err.message : 'Internal server error' }, 500);
   });
   app.use('/api/*', cors());
+  // Science API: connectors, datasets, compute and reproduction.
+  registerScienceRoutes(app, db);
 
   app.get('/api/health', (c) =>
     c.json({
