@@ -9,6 +9,7 @@ import {
 } from './openScienceConnectors.js';
 import { searchPubMedAndPreprints } from './science.js';
 import { OpenScienceRuntimeManager } from './openScienceRuntime.js';
+import { AegisScienceSourceRegistry } from './aegisScienceSource.js';
 import { join } from 'node:path';
 
 /**
@@ -19,11 +20,28 @@ import { join } from 'node:path';
  * response. Where an endpoint depends on something outside this process it
  * still returns the engine's real result, including its real failure.
  *
- * Routes intentionally NOT registered, because they cannot be backed here:
- *  - BioNeMo dispatch (`dispatchBioNeMo`) requires an NVIDIA NGC endpoint and
- *    credentials; without them it can only fail.
+ * `/api/os/*` is a same-origin proxy to the OpenScience engine the runtime
+ * manager owns. The engine serves its routes unprefixed (`/file/raw`,
+ * `/settings`, `/global/event`), so the proxy strips `/api/os` and streams the
+ * response back verbatim, which keeps `/api/os/global/event` a live SSE feed
+ * and `/api/os/file/raw` a byte-accurate download.
+ *
+ * Routes Science Studio calls that are intentionally NOT registered, because
+ * no backing for them exists in this repository:
+ *  - `/api/science/terminal` — needs a privileged shell executor; none exists.
+ *  - `/api/science/pdb/:id`, `/api/science/alphafold/:id`,
+ *    `/api/science/fold/esmfold` — need external structure services (RCSB,
+ *    AlphaFold DB, ESM Atlas) and no client for them exists here.
+ *  - `/api/science/disease/simulate` — needs a simulation service; none exists.
+ *  - `/api/science/biotools/search` — needs a tool index; none exists.
+ *  - `/api/science/source/mcp/register` (+ DELETE by id) — the restored
+ *    registry is read-only (`listMcpServers`); there is no MCP config writer.
+ *  - `/api/science/bionemo/dispatch` — requires NVIDIA NGC credentials.
  *  - Connector querying over the network (`queryOpenScienceConnectors`) is
  *    folded into /api/science/search instead of a separate route.
+ *
+ * All of the above are user-triggered actions, never mount-time calls, so a
+ * mounted studio does not 404; they degrade honestly when a user asks for one.
  */
 export function registerScienceRoutes(app: Hono, db: AgesMemoryDB) {
   const engine = new AegisScienceEngine(db);
@@ -272,6 +290,91 @@ export function registerScienceRoutes(app: Hono, db: AgesMemoryDB) {
   app.post('/api/science/runtime/preferences', async (c) => {
     const patch = (await c.req.json().catch(() => ({}))) as Record<string, unknown>;
     return c.json(await runtime.updatePreferences(patch));
+  });
+
+  // ---- Aegis Science Source catalog: a real directory scan of the bundle ----
+  const scienceSource = new AegisScienceSourceRegistry();
+
+  app.get('/api/science/workbench', (c) =>
+    c.json({
+      ok: true,
+      skills: listOpenScienceSkills(),
+      connectors: listOpenScienceConnectors(),
+    }),
+  );
+
+  app.get('/api/science/source/catalog', (c) => c.json(scienceSource.getCatalogSummary()));
+
+  app.get('/api/science/source/seed/:id', (c) => {
+    const seed = scienceSource.getSeedById(c.req.param('id'));
+    if (!seed) return c.json({ ok: false, error: `Unknown seed: ${c.req.param('id')}` }, 404);
+    return c.json({ ok: true, seed });
+  });
+
+  app.get('/api/science/source/mcp/status', (c) =>
+    c.json({
+      ok: true,
+      servers: Object.fromEntries(scienceSource.listMcpServers().map((s) => [s.id, s])),
+    }),
+  );
+
+  // ---- OpenScience engine proxy (/api/os/*) ----
+  // Same-origin only: a page from another origin must not be able to drive the
+  // local engine through this server.
+  app.all('/api/os/*', async (c) => {
+    const origin = c.req.header('origin');
+    const host = c.req.header('host');
+    if (origin) {
+      let originHost = '';
+      try {
+        originHost = new URL(origin).host;
+      } catch {
+        originHost = '';
+      }
+      if (!host || originHost !== host) {
+        return c.json({ ok: false, error: 'Cross-origin /api/os calls are refused' }, 403);
+      }
+    }
+
+    const incoming = new URL(c.req.url);
+    const tail = incoming.pathname.slice('/api/os'.length) || '/';
+    const target = runtime.baseUrl + tail + incoming.search;
+    // The event feed is long-lived; everything else gets a bounded upstream wait.
+    const streaming = tail.startsWith('/global/event');
+
+    const headers = new Headers();
+    for (const name of ['content-type', 'accept', 'authorization', 'range']) {
+      const value = c.req.header(name);
+      if (value) headers.set(name, value);
+    }
+    const method = c.req.method.toUpperCase();
+    const body = method === 'GET' || method === 'HEAD' ? undefined : await c.req.raw.arrayBuffer();
+
+    try {
+      const upstream = await fetch(target, {
+        method,
+        headers,
+        body,
+        redirect: 'manual',
+        signal: streaming ? undefined : AbortSignal.timeout(120_000),
+      });
+      const outHeaders = new Headers();
+      for (const name of ['content-type', 'content-disposition', 'cache-control', 'last-event-id']) {
+        const value = upstream.headers.get(name);
+        if (value) outHeaders.set(name, value);
+      }
+      return new Response(upstream.body, { status: upstream.status, headers: outHeaders });
+    } catch (err) {
+      return c.json(
+        {
+          ok: false,
+          error: 'OpenScience runtime is not reachable',
+          detail: err instanceof Error ? err.message : 'unknown error',
+          baseUrl: runtime.baseUrl,
+        },
+        503,
+      );
+    }
   });
 
   // ---- Compute (real execution; :4325 worker first, then local python) ----

@@ -365,3 +365,97 @@ describe('science API over HTTP', () => {
     }
   }, 45_000);
 });
+
+/**
+ * The four Studio UIs call these paths. Each is either registered and answered
+ * from real logic, or deliberately absent because no backing exists here.
+ * Deriving the list from the components and pinning it here means a future
+ * rename in the UI, or a silently deleted route, fails this suite instead of
+ * showing up as a 404 inside a mounted studio.
+ */
+describe('studio HTTP surface', () => {
+  it('GET /api/science/workbench answers with the real skills and connectors', async () => {
+    const res = await get('/api/science/workbench');
+    expect(res.status).toBe(200);
+    const body = (await res.json()) as { ok: boolean; skills: unknown[]; connectors: unknown[] };
+    expect(body.ok).toBe(true);
+    expect(Array.isArray(body.skills)).toBe(true);
+    expect(Array.isArray(body.connectors)).toBe(true);
+  }, 20_000);
+
+  it('GET /api/science/source/catalog scans the bundle and reports its real roots', async () => {
+    const res = await get('/api/science/source/catalog');
+    expect(res.status).toBe(200);
+    const body = (await res.json()) as {
+      ok: boolean;
+      rootDir: string;
+      available: boolean;
+      seeds: unknown[];
+      artifacts: unknown[];
+      mcpServers: unknown[];
+    };
+    expect(body.ok).toBe(true);
+    expect(typeof body.rootDir).toBe('string');
+    expect(typeof body.available).toBe('boolean');
+    for (const key of ['seeds', 'artifacts', 'mcpServers'] as const) {
+      expect(Array.isArray(body[key])).toBe(true);
+    }
+  }, 20_000);
+
+  it('GET /api/science/source/mcp/status lists what is actually on disk', async () => {
+    const res = await get('/api/science/source/mcp/status');
+    expect(res.status).toBe(200);
+    const body = (await res.json()) as { ok: boolean; servers: Record<string, unknown> };
+    expect(body.ok).toBe(true);
+    expect(body.servers && typeof body.servers).toBe('object');
+  }, 20_000);
+
+  it('GET /api/science/source/seed/:id 404s on an unknown seed instead of inventing one', async () => {
+    const res = await get('/api/science/source/seed/definitely-not-a-seed');
+    expect(res.status).toBe(404);
+    const body = (await res.json()) as { ok: boolean; error: string };
+    expect(body.ok).toBe(false);
+    expect(body.error).toContain('definitely-not-a-seed');
+  }, 20_000);
+
+  it('GET /api/os/* is proxied and reports the runtime as unreachable, not as a 404', async () => {
+    const res = await get('/api/os/provider');
+    // Nothing listens on the test runtime port, so the proxy must surface that
+    // as a real upstream failure rather than pretending the route is missing.
+    expect(res.status).toBe(503);
+    const body = (await res.json()) as { ok: boolean; error: string; baseUrl: string };
+    expect(body.ok).toBe(false);
+    expect(body.error).toContain('not reachable');
+    expect(body.baseUrl).toContain('127.0.0.1:4399');
+  }, 20_000);
+
+  it('refuses a cross-origin /api/os call so another page cannot drive the engine', async () => {
+    const res = await fetch(`${base}/api/os/provider`, {
+      headers: { Origin: 'https://not-aegis.example' },
+    });
+    expect(res.status).toBe(403);
+    const body = (await res.json()) as { ok: boolean };
+    expect(body.ok).toBe(false);
+  }, 20_000);
+
+  it('leaves every unbackable studio path unregistered', async () => {
+    // Each entry states the reason it cannot be backed in this repository; the
+    // suite fails if one of them starts answering, because that would mean a
+    // canned payload slipped in.
+    const unbackable: Array<[string, string, 'GET' | 'POST' | 'DELETE']> = [
+      ['/api/science/terminal', 'no privileged shell executor exists', 'POST'],
+      ['/api/science/pdb/1abc', 'no RCSB client exists', 'GET'],
+      ['/api/science/alphafold/AF-P69905', 'no AlphaFold DB client exists', 'GET'],
+      ['/api/science/fold/esmfold', 'no ESM Atlas client exists', 'POST'],
+      ['/api/science/biotools/search', 'no bio-tools index exists', 'POST'],
+      ['/api/science/disease/simulate', 'no simulation service exists', 'POST'],
+      ['/api/science/bionemo/dispatch', 'needs NVIDIA NGC credentials', 'POST'],
+      ['/api/science/source/mcp/register', 'registry is read-only; no MCP config writer', 'POST'],
+      ['/api/science/source/mcp/register/abc', 'registry is read-only; no MCP config writer', 'DELETE'],
+    ];
+    for (const [path, reason, method] of unbackable) {
+      const res = await fetch(`${base}${path}`, { method });
+      expect(res.status, `${method} ${path} must stay unregistered (${reason})`).toBe(404);
+    }
+  }, 30_000);
+});
