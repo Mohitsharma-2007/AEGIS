@@ -1,0 +1,16 @@
+[package]
+name = "aegis-napi"
+version = "0.1.0"
+edition = "2021"
+
+[lib]
+name = "aegis_native"
+crate-type = ["cdylib"]
+
+[dependencies]
+aegis-core = { path = "../aegis-core" }
+napi = { version = "2", default-features = false, features = ["napi8"] }
+napi-derive = "2"
+
+[build-dependencies]
+napi-build = "2"

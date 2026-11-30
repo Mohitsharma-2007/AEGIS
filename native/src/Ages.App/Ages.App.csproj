@@ -1,0 +1,32 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <AssemblyName>Ages</AssemblyName>
+    <RootNamespace>Ages.App</RootNamespace>
+    <UseWinUI>true</UseWinUI>
+    <WindowsPackageType>None</WindowsPackageType>
+    <EnableMsixTooling>true</EnableMsixTooling>
+    <WindowsAppSDKSelfContained>true</WindowsAppSDKSelfContained>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\Ages.Contracts\Ages.Contracts.csproj" />
+    <ProjectReference Include="..\Ages.Core\Ages.Core.csproj" />
+    <ProjectReference Include="..\Ages.Platform\Ages.Platform.csproj" />
+    <ProjectReference Include="..\Ages.Drawing\Ages.Drawing.csproj" />
+    <ProjectReference Include="..\Ages.Drawing3D\Ages.Drawing3D.csproj" />
+    <ProjectReference Include="..\Ages.Agents\Ages.Agents.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <PackageReference Include="CommunityToolkit.Mvvm" Version="8.4.2" />
+    <PackageReference Include="Microsoft.Graphics.Win2D" Version="1.4.0" />
+    <PackageReference Include="Microsoft.Windows.CsWin32" Version="0.3.363" PrivateAssets="all" />
+    <PackageReference Include="Microsoft.Windows.SDK.BuildTools" Version="10.0.26100.1742" />
+    <PackageReference Include="Microsoft.WindowsAppSDK" Version="1.7.250401001" />
+    <PackageReference Include="Velopack" Version="0.0.1053" />
+  </ItemGroup>
+  <ItemGroup>
+    <Content Include="..\..\..\assets\engine\*.js" Link="Assets\Engine\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="..\..\..\assets\fonts\*.ttf" Link="Assets\Fonts\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="..\..\..\assets\mascot\*.wav" Link="Assets\Earcons\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+</Project>

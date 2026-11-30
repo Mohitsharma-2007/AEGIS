@@ -1,0 +1,116 @@
+{
+  "name": "ages-desktop",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Ages — Voice-first, screen-aware Electron AI workstation with sketchy 2D/3D Three.js overlay, ONNX wake-word, multilingual India STT/TTS, custom Ages Browser, Windows UIA Computer Use, SQLite Hybrid RAG, Harness2, MCP/GWS connectors, and subagents.",
+  "main": "electron/main.cjs",
+  "type": "module",
+  "scripts": {
+    "dev": "concurrently -k \"tsx watch src/server/index.ts\" \"vite\"",
+    "dev:server": "tsx watch src/server/index.ts",
+    "dev:web": "vite",
+    "electron": "electron .",
+    "electron:dev": "concurrently -k \"tsx watch src/server/index.ts\" \"vite\" \"node scripts/launch-electron-dev.mjs\"",
+    "build": "vite build && tsc -p tsconfig.server.json",
+    "build:native": "cd native/aegis-native && cargo build --release && powershell -NoProfile -Command \"New-Item -ItemType Directory -Force -Path '../../native/dist' | Out-Null; Copy-Item 'target/release/aegis_core.dll' '../../native/dist/aegis_core.dll' -Force; Copy-Item 'target/release/aegis_native.dll' '../../native/dist/aegis_native.node' -Force\"",
+    "start": "node dist/server/server/index.js",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "pack": "electron-builder --dir",
+    "dist:win": "electron-builder --win nsis --x64"
+  },
+  "dependencies": {
+    "@hono/node-server": "^1.14.1",
+    "@tailwindcss/vite": "^4.1.4",
+    "@univerjs/core": "^1.6.2",
+    "@univerjs/docs": "^1.6.2",
+    "@univerjs/docs-ui": "^1.6.2",
+    "@univerjs/preset-docs-core": "^1.6.2",
+    "@univerjs/preset-docs-hyper-link": "^1.6.2",
+    "@univerjs/preset-sheets-conditional-formatting": "^1.6.2",
+    "@univerjs/preset-sheets-core": "^1.6.2",
+    "@univerjs/preset-sheets-data-validation": "^1.6.2",
+    "@univerjs/preset-sheets-filter": "^1.6.2",
+    "@univerjs/preset-sheets-find-replace": "^1.6.2",
+    "@univerjs/preset-sheets-hyper-link": "^1.6.2",
+    "@univerjs/preset-sheets-note": "^1.6.2",
+    "@univerjs/preset-sheets-sort": "^1.6.2",
+    "@univerjs/presets": "^1.6.2",
+    "@univerjs/themes": "^1.6.2",
+    "gsap": "^3.13.0",
+    "hono": "^4.7.7",
+    "lucide-react": "^0.511.0",
+    "mermaid": "^12.4.0",
+    "msedge-tts": "^2.1.1",
+    "onnxruntime-web": "^1.21.0",
+    "playwright": "^1.52.0",
+    "react": "^19.1.0",
+    "react-dom": "^19.1.0",
+    "roughjs": "^4.6.6",
+    "rxjs": "^7.8.2",
+    "tailwindcss": "^4.1.4",
+    "three": "^0.176.0",
+    "zod": "^3.24.4"
+  },
+  "devDependencies": {
+    "@types/node": "^22.15.0",
+    "@types/react": "^19.1.2",
+    "@types/react-dom": "^19.1.2",
+    "@types/three": "^0.176.0",
+    "@vitejs/plugin-react": "^4.4.1",
+    "concurrently": "^9.1.2",
+    "cross-env": "^7.0.3",
+    "electron": "^35.2.0",
+    "electron-builder": "^25.1.8",
+    "tsx": "^4.19.4",
+    "typescript": "^5.8.3",
+    "vite": "^6.3.5",
+    "vitest": "^3.1.3"
+  },
+  "build": {
+    "appId": "dev.ages.desktop",
+    "productName": "Ages",
+    "directories": {
+      "output": "release",
+      "buildResources": "assets"
+    },
+    "files": [
+      "electron/**/*",
+      "dist/**/*",
+      "harness/**/*",
+      "assets/**/*",
+      "native/dist/**/*",
+      "services/voice/**/*",
+      "index.html",
+      "notch.html",
+      "overlay.html",
+      "cursor-hud.html",
+      "screen-glow.html",
+      "tray-pill.html",
+      "!_removed/**",
+      "!reference-repos/**",
+      "!website/**",
+      "!**/*.mp4"
+    ],
+    "asarUnpack": [
+      "native/dist/**/*"
+    ],
+    "extraResources": [
+      {
+        "from": "native/dist",
+        "to": "native"
+      }
+    ],
+    "win": {
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "signAndEditExecutable": false
+    }
+  }
+}

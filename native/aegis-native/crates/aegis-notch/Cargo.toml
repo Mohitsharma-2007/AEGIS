@@ -1,0 +1,10 @@
+[package]
+name = "aegis-notch"
+version = "0.1.0"
+edition = "2021"
+
+[dependencies]
+aegis-core = { path = "../aegis-core" }
+
+[build-dependencies]
+cc = "1"

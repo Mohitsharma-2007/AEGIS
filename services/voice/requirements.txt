@@ -1,0 +1,9 @@
+fastapi>=0.115.0
+uvicorn>=0.34.0
+python-multipart>=0.0.20
+faster-whisper>=1.1.1
+edge-tts>=7.0.0
+onnxruntime>=1.21.0
+# Optional Indic / local neural TTS upgrades (uncomment to install on RTX 5050):
+# kokoro>=0.9.4
+# chatterbox-tts>=0.1.0

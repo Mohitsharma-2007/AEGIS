@@ -1,0 +1,222 @@
+/* Aegis Motion Design System Tokens & Dock Styling */
+[data-motion-ui] {
+  --motion-font-sans: "Albert Sans", "PingFang SC", "Microsoft YaHei", system-ui, sans-serif;
+  --motion-font-mono: "IBM Plex Mono", "SFMono-Regular", Consolas, ui-monospace, monospace;
+  --motion-brand: #d96b52;
+  --motion-signature-band: #38bdf8;
+  --motion-radius-sm: 4px;
+  --motion-radius-md: 6px;
+  --motion-radius-lg: 10px;
+  --motion-radius-control: 8px;
+  --motion-radius-pill: 999px;
+}
+
+[data-motion-ui][data-theme="dark"] {
+  color-scheme: dark;
+  --motion-shell: #0d0e12;
+  --motion-canvas: #090a0d;
+  --motion-inset: #101217;
+  --motion-workspace: #14161c;
+  --motion-bg: #14161c;
+  --motion-panel: #181b22;
+  --motion-card: #1d2028;
+  --motion-raised: #232732;
+  --motion-hover: #2d3240;
+  --motion-border-subtle: #262a35;
+  --motion-border: #353b4a;
+  --motion-border-strong: #525a6e;
+  --motion-strong: #f5f6f8;
+  --motion-text: #e4e6eb;
+  --motion-muted: #b6bac5;
+  --motion-dim: #8f95a3;
+  --motion-placeholder: #6e7482;
+  --motion-accent: #d96b52;
+  --motion-accent-hover: #e5836d;
+  --motion-accent-soft: rgba(217, 107, 82, 0.16);
+  --motion-highlight: rgba(217, 107, 82, 0.28);
+  --motion-action: #f7f7f7;
+  --motion-on-action: #121212;
+  --motion-selected: #b79ae8;
+  --motion-chrome-accent: #38bdf8;
+  --motion-snap: #ff44cc;
+  --motion-clip-video: #234a72;
+  --motion-clip-text: #68501c;
+  --motion-clip-audio: #30283d;
+  --motion-clip-audio-ink: #bda5e3;
+  --motion-success: #38bdf8;
+  --motion-warning: #ffc740;
+  --motion-danger: #ff9898;
+}
+
+[data-motion-ui][data-theme="paper"] {
+  color-scheme: light;
+  --motion-shell: #f4f4f4;
+  --motion-canvas: #ededed;
+  --motion-inset: #ededed;
+  --motion-workspace: #ffffff;
+  --motion-bg: #ffffff;
+  --motion-panel: #fafafa;
+  --motion-card: #ffffff;
+  --motion-raised: #ffffff;
+  --motion-hover: #ededed;
+  --motion-border-subtle: #eaeaea;
+  --motion-border: #dbdbdb;
+  --motion-border-strong: #bdbdbd;
+  --motion-strong: #202020;
+  --motion-text: #494949;
+  --motion-muted: #5c5c5c;
+  --motion-dim: #696969;
+  --motion-placeholder: #a3a3a3;
+  --motion-accent: #c2553d;
+  --motion-accent-hover: #9e412c;
+  --motion-accent-soft: #fdece8;
+  --motion-highlight: #fbd5cd;
+  --motion-action: #121212;
+  --motion-on-action: #ffffff;
+  --motion-selected: #7652b5;
+  --motion-chrome-accent: #0284c7;
+  --motion-snap: #d61fa2;
+  --motion-clip-video: #e8efff;
+  --motion-clip-text: #fff0d5;
+  --motion-clip-audio: #eee8f7;
+  --motion-clip-audio-ink: #66508a;
+  --motion-success: #0284c7;
+  --motion-warning: #925500;
+  --motion-danger: #c52b32;
+}
+
+.om-dock-card {
+  background: var(--motion-panel);
+  border: 1px solid var(--motion-border-subtle);
+  border-radius: var(--motion-radius-lg);
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+}
+
+.om-dock-tabs {
+  height: 36px;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding: 0 6px;
+  border-bottom: 1px solid var(--motion-border-subtle);
+  background: var(--motion-bg);
+  overflow-x: auto;
+  flex-shrink: 0;
+}
+
+.om-tab-btn {
+  height: 26px;
+  padding: 0 9px;
+  border-radius: 6px;
+  font-size: 11px;
+  font-weight: 500;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  color: var(--motion-dim);
+  white-space: nowrap;
+  transition: background 100ms, color 100ms;
+}
+
+.om-tab-btn:hover {
+  background: var(--motion-hover);
+  color: var(--motion-text);
+}
+
+.om-tab-btn[data-active="true"] {
+  background: var(--motion-raised);
+  color: var(--motion-strong);
+  box-shadow: inset 0 0 0 1px var(--motion-border-subtle);
+}
+
+.om-ctrl {
+  height: 30px;
+  padding: 0 10px;
+  border-radius: var(--motion-radius-control);
+  background: var(--motion-inset);
+  border: 1px solid var(--motion-border-subtle);
+  color: var(--motion-strong);
+  font-size: 11.5px;
+  outline: none;
+  font-variant-numeric: tabular-nums;
+}
+
+.om-ctrl:focus {
+  border-color: var(--motion-accent);
+}
+
+.om-tabular {
+  font-family: var(--motion-font-mono);
+  font-variant-numeric: tabular-nums;
+}
+
+.om-keyframe-diamond {
+  width: 9px;
+  height: 9px;
+  transform: rotate(45deg);
+  border-radius: 1.5px;
+  transition: transform 90ms, background-color 90ms, border-color 90ms;
+}
+
+@keyframes omDashFlow {
+  0% { stroke-dashoffset: 140; }
+  100% { stroke-dashoffset: 0; }
+}
+
+@keyframes omPulseRing {
+  0%, 100% { transform: scale(0.85); opacity: 0.75; }
+  50% { transform: scale(1.25); opacity: 0.15; }
+}
+
+@keyframes omBeamSweep {
+  0% { transform: translateX(-60%) skewX(-18deg); opacity: 0.15; }
+  50% { opacity: 0.75; }
+  100% { transform: translateX(160%) skewX(-18deg); opacity: 0.15; }
+}
+
+@keyframes omKineticSlide {
+  0%, 100% { transform: translateY(0px); opacity: 0.95; }
+  45% { transform: translateY(-4px); opacity: 1; }
+  55% { transform: translateY(2px); opacity: 0.75; }
+}
+
+@keyframes omCardOrbit {
+  0%, 100% { transform: perspective(260px) rotateY(-12deg) rotateX(6deg) translateY(0px); }
+  50% { transform: perspective(260px) rotateY(12deg) rotateX(-4deg) translateY(-5px); }
+}
+
+@keyframes omBarGrow {
+  0%, 100% { transform: scaleY(0.55); }
+  50% { transform: scaleY(1); }
+}
+
+.om-anim-dash {
+  stroke-dasharray: 140;
+  animation: omDashFlow 2.6s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+}
+
+.om-anim-pulse {
+  transform-origin: center;
+  animation: omPulseRing 2.2s ease-in-out infinite;
+}
+
+.om-anim-beam {
+  animation: omBeamSweep 2.8s ease-in-out infinite;
+}
+
+.om-anim-kinetic {
+  animation: omKineticSlide 2.2s cubic-bezier(0.34, 1.56, 0.64, 1) infinite;
+}
+
+.om-anim-orbit {
+  animation: omCardOrbit 3.4s ease-in-out infinite;
+}
+
+.om-anim-bar {
+  transform-origin: bottom;
+  animation: omBarGrow 2.1s ease-in-out infinite;
+}

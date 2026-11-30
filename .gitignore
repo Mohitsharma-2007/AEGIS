@@ -1,0 +1,25 @@
+node_modules/
+dist/
+release/
+data/
+reference-repos/
+.env
+.env.local
+*.log
+*.sqlite*
+*.db*
+
+# Media assets and tool caches are not source.
+# 170MB and 82MB screen recordings exceed GitHub's per-file limit and would
+# fail every push, so they stay local and the site falls back to posters.
+/*.mp4
+.aegis/
+.impeccable/
+
+# Built installers are release artifacts, not source (178MB > GitHub limit).
+website/assets/*.exe
+
+# Nested repositories: mcp-server has its own remote (aegis-mcp-harness),
+# website-next is a separate clone of AEGIS. Tracked in their own repos.
+mcp-server/
+website-next/

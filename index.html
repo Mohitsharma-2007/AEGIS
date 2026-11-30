@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Ages — Desktop AI Workstation</title>
+    <link rel="icon" type="image/svg+xml" href="/assets/aegis-mark.svg" />
+    <style>
+      @font-face {
+        font-family: 'Patrick Hand';
+        src: url('/assets/fonts/ClickyDraw-PatrickHand.ttf') format('truetype');
+        font-weight: 400;
+        font-style: normal;
+      }
+      @font-face {
+        font-family: 'Barlow';
+        src: url('/assets/fonts/ClickyDraw-Barlow-Regular.ttf') format('truetype');
+        font-weight: 400;
+        font-style: normal;
+      }
+      @font-face {
+        font-family: 'Barlow';
+        src: url('/assets/fonts/ClickyDraw-Barlow-SemiBold.ttf') format('truetype');
+        font-weight: 600;
+        font-style: normal;
+      }
+      @keyframes pen {
+        from { stroke-dashoffset: 1; }
+        to { stroke-dashoffset: 0; }
+      }
+      @keyframes fade {
+        from { opacity: 0; }
+        to { opacity: 1; }
+      }
+    </style>
+    <script src="/assets/engine/clicky-draw-engine.js"></script>
+  </head>
+  <body class="bg-[#090b10] text-[#edf0f7] antialiased selection:bg-amber-400/30 selection:text-amber-100">
+    <div id="root"></div>
+    <script type="module" src="/src/renderer/main.tsx"></script>
+  </body>
+</html>

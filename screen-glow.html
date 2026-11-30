@@ -1,0 +1,754 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title></title>
+    <style>
+      @font-face {
+        font-family: 'Geist';
+        src: url('/assets/fonts/geist.woff2') format('woff2');
+        font-weight: 100 900;
+        font-style: normal;
+      }
+
+      /* GPU-native smooth angle interpolation — eliminates 16:9 div-rotation wobble & clipping */
+      @property --glow-angle {
+        syntax: '<angle>';
+        inherits: true;
+        initial-value: 0deg;
+      }
+      @property --glow-angle-2 {
+        syntax: '<angle>';
+        inherits: true;
+        initial-value: 180deg;
+      }
+
+      * { box-sizing: border-box; margin: 0; padding: 0; }
+      html, body {
+        width: 100vw;
+        height: 100vh;
+        background: transparent;
+        overflow: hidden;
+        pointer-events: none;
+        user-select: none;
+        font-family: 'Geist', 'Segoe UI Variable', system-ui, sans-serif;
+        -webkit-font-smoothing: antialiased;
+      }
+
+      :root {
+        --glow-primary: #38bdf8;
+        --glow-rgb: 56, 189, 248;
+        --glow-core-rgb: 204, 240, 255;
+        --glow-deep-rgb: 99, 102, 241;
+        --edge-thickness: 5px;
+        --edge-bloom: 42px;
+        --edge-intensity: 0.9;
+        --edge-speed: 3.6s;
+      }
+
+      .glow-stage {
+        position: fixed;
+        inset: 0;
+        opacity: 0;
+        pointer-events: none;
+        transition: opacity 0.34s cubic-bezier(0.22, 1, 0.36, 1);
+        will-change: opacity;
+      }
+      .glow-stage.active {
+        opacity: var(--edge-intensity, 0.9);
+      }
+
+      /* =====================================================================
+       * LAYER 1: VELVET ATMOSPHERIC BLOOM (Zero hard inner cutoff!)
+       * Soft exponential edge gradients + 4 unclipped corner light pools
+       * =================================================================== */
+      .bloom-layer {
+        position: fixed;
+        inset: 0;
+        pointer-events: none;
+        transition: opacity 0.35s ease;
+      }
+
+      .bloom-edge-top,
+      .bloom-edge-bottom {
+        position: absolute;
+        left: 0;
+        width: 100vw;
+        height: calc(var(--edge-bloom, 42px) * 1.15);
+        pointer-events: none;
+        transition: background 140ms linear;
+      }
+      .bloom-edge-top { top: 0; }
+      .bloom-edge-bottom { bottom: 0; }
+
+      .bloom-edge-left,
+      .bloom-edge-right {
+        position: absolute;
+        top: 0;
+        width: calc(var(--edge-bloom, 42px) * 1.15);
+        height: 100vh;
+        pointer-events: none;
+        transition: background 140ms linear;
+      }
+      .bloom-edge-left { left: 0; }
+      .bloom-edge-right { right: 0; }
+
+      /* Silky unclipped corner pools */
+      .corner-pool {
+        position: absolute;
+        width: 28vw;
+        height: 28vh;
+        pointer-events: none;
+        opacity: 0;
+        transform: scale(0.84);
+        transition: background 160ms linear, opacity 320ms ease, transform 420ms cubic-bezier(0.16, 1, 0.3, 1);
+      }
+      .glow-stage.active .corner-pool {
+        opacity: 0.95;
+        transform: scale(1);
+      }
+      .cp-tl { top: -6vh; left: -5vw; }
+      .cp-tr { top: -6vh; right: -5vw; }
+      .cp-bl { bottom: -6vh; left: -5vw; }
+      .cp-br { bottom: -6vh; right: -5vw; }
+
+      /* =====================================================================
+       * LAYER 2: MULTI-STAGE INSET OPTICAL GLOW FRAME (Static / Phase / Pulse)
+       * Gives physical OLED / glass-bezel inner light wrap with ZERO seams
+       * =================================================================== */
+      .optical-frame {
+        position: fixed;
+        inset: 0;
+        pointer-events: none;
+        border-radius: 0px;
+        box-shadow:
+          inset 0 0 2px 1px rgba(var(--glow-core-rgb), 0.92),
+          inset 0 0 calc(var(--edge-thickness, 5px) * 1.8) calc(var(--edge-thickness, 5px) * 0.42) rgba(var(--glow-rgb), 0.88),
+          inset 0 0 calc(var(--edge-bloom, 42px) * 0.85) calc(var(--edge-thickness, 5px) * 0.55) rgba(var(--glow-rgb), 0.42),
+          inset 0 0 calc(var(--edge-bloom, 42px) * 1.65) 0px rgba(var(--glow-deep-rgb), 0.24);
+        transition: box-shadow 180ms ease, opacity 240ms ease;
+      }
+
+      /* Subtle living sheen gliding along static / phase edges so they feel alive, never flat */
+      .static-sheen {
+        position: fixed;
+        inset: 0;
+        padding: calc(var(--edge-thickness, 5px) + 1px);
+        -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+        -webkit-mask-composite: xor;
+        mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+        mask-composite: exclude;
+        opacity: 0.72;
+        pointer-events: none;
+      }
+      .static-sheen::before {
+        content: '';
+        position: absolute;
+        inset: 0;
+        background: conic-gradient(
+          from var(--glow-angle) at 50% 50%,
+          rgba(var(--glow-rgb), 0.2) 0deg,
+          rgba(var(--glow-core-rgb), 0.98) 32deg,
+          rgba(var(--glow-rgb), 0.35) 75deg,
+          rgba(var(--glow-deep-rgb), 0.45) 145deg,
+          rgba(var(--glow-core-rgb), 0.92) 210deg,
+          rgba(var(--glow-rgb), 0.28) 265deg,
+          rgba(var(--glow-rgb), 0.2) 360deg
+        );
+        animation: spinAngle calc(var(--edge-speed, 3.6s) * 1.8) linear infinite;
+      }
+
+      /* =====================================================================
+       * LAYER 3: LIQUID CHROMATIC ENGINE (Rainbow Flow & Aurora)
+       * 3 stacked soft-feathered layers: outer atmospheric aura + mid neon glow + crisp specular rim
+       * Uses @property --glow-angle so 16:9 aspect ratio NEVER warps or clips!
+       * =================================================================== */
+      .chromatic-stack {
+        position: fixed;
+        inset: 0;
+        pointer-events: none;
+        opacity: 0;
+        transition: opacity 0.3s ease;
+      }
+
+      .chromatic-aura,
+      .chromatic-mid,
+      .chromatic-rim,
+      .chromatic-specular {
+        position: fixed;
+        inset: 0;
+        pointer-events: none;
+      }
+
+      /* 3A. Wide soft feathered inner-bleed aura (radial-feathered via inset blur, ZERO hard edge!) */
+      .chromatic-aura {
+        padding: calc(var(--edge-thickness, 5px) * 2.4 + 10px);
+        -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+        -webkit-mask-composite: xor;
+        mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+        mask-composite: exclude;
+        filter: blur(22px) saturate(1.45);
+        opacity: 0.95;
+        transform: scale(1.018);
+      }
+
+      /* 3B. Mid luminous chromatic ribbon */
+      .chromatic-mid {
+        padding: calc(var(--edge-thickness, 5px) * 1.35 + 4px);
+        -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+        -webkit-mask-composite: xor;
+        mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+        mask-composite: exclude;
+        filter: blur(8px) saturate(1.3);
+        opacity: 0.92;
+        transform: scale(1.006);
+      }
+
+      /* 3C. Crisp fiber-optic edge-hugging neon rim */
+      .chromatic-rim {
+        padding: calc(var(--edge-thickness, 5px) * 0.72 + 1px);
+        -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+        -webkit-mask-composite: xor;
+        mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+        mask-composite: exclude;
+        filter: blur(1.2px) brightness(1.18);
+        opacity: 0.98;
+      }
+
+      /* 3D. Ultra-fine white-hot specular highlight dancing along the outer 2px glass edge */
+      .chromatic-specular {
+        padding: 2px;
+        -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+        -webkit-mask-composite: xor;
+        mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+        mask-composite: exclude;
+        opacity: 0.78;
+        mix-blend-mode: screen;
+      }
+
+      /* Rainbow Flow — Rich Apple-Intelligence / Siri multi-harmonic liquid prism */
+      .glow-stage.preset-rainbow_flow .chromatic-stack { opacity: 1; }
+      .glow-stage.preset-rainbow_flow .bloom-layer,
+      .glow-stage.preset-rainbow_flow .optical-frame,
+      .glow-stage.preset-rainbow_flow .static-sheen { opacity: 0; }
+
+      .glow-stage.preset-rainbow_flow .chromatic-aura::before,
+      .glow-stage.preset-rainbow_flow .chromatic-mid::before,
+      .glow-stage.preset-rainbow_flow .chromatic-rim::before {
+        content: '';
+        position: absolute;
+        inset: 0;
+        background: conic-gradient(
+          from var(--glow-angle) at 50% 50%,
+          #38bdf8 0deg,
+          #6366f1 42deg,
+          #a855f7 86deg,
+          #ec4899 132deg,
+          #f43f5e 174deg,
+          #fb923c 216deg,
+          #facc15 254deg,
+          #34d399 298deg,
+          #22d3ee 332deg,
+          #38bdf8 360deg
+        );
+        animation: spinAngle var(--edge-speed, 3.6s) linear infinite;
+      }
+      .glow-stage.preset-rainbow_flow .chromatic-specular::before {
+        content: '';
+        position: absolute;
+        inset: 0;
+        background: conic-gradient(
+          from var(--glow-angle-2) at 50% 50%,
+          rgba(255, 255, 255, 0.95) 0deg,
+          rgba(255, 255, 255, 0) 48deg,
+          rgba(255, 255, 255, 0.85) 140deg,
+          rgba(255, 255, 255, 0) 195deg,
+          rgba(255, 255, 255, 0.9) 275deg,
+          rgba(255, 255, 255, 0) 325deg,
+          rgba(255, 255, 255, 0.95) 360deg
+        );
+        animation: spinAngleReverse calc(var(--edge-speed, 3.6s) * 1.45) linear infinite;
+      }
+
+      /* Aurora — Northern Lights emerald, glacial cyan, deep indigo & violet silk */
+      .glow-stage.preset-aurora .chromatic-stack { opacity: 1; }
+      .glow-stage.preset-aurora .bloom-layer,
+      .glow-stage.preset-aurora .optical-frame,
+      .glow-stage.preset-aurora .static-sheen { opacity: 0; }
+
+      .glow-stage.preset-aurora .chromatic-aura::before,
+      .glow-stage.preset-aurora .chromatic-mid::before,
+      .glow-stage.preset-aurora .chromatic-rim::before {
+        content: '';
+        position: absolute;
+        inset: 0;
+        background: conic-gradient(
+          from var(--glow-angle) at 50% 50%,
+          #10b981 0deg,
+          #2dd4bf 52deg,
+          #38bdf8 112deg,
+          #6366f1 178deg,
+          #a78bfa 236deg,
+          #06b6d4 298deg,
+          #10b981 360deg
+        );
+        animation: spinAngle calc(var(--edge-speed, 3.6s) * 1.5) linear infinite;
+      }
+      .glow-stage.preset-aurora .chromatic-specular::before {
+        content: '';
+        position: absolute;
+        inset: 0;
+        background: conic-gradient(
+          from var(--glow-angle-2) at 50% 50%,
+          rgba(209, 250, 229, 0.92) 0deg,
+          rgba(255, 255, 255, 0) 64deg,
+          rgba(186, 230, 253, 0.88) 180deg,
+          rgba(255, 255, 255, 0) 248deg,
+          rgba(209, 250, 229, 0.92) 360deg
+        );
+        animation: spinAngleReverse calc(var(--edge-speed, 3.6s) * 2.1) linear infinite;
+      }
+
+      /* Pulse — Smooth organic breathing glow (depth + luminance) */
+      .glow-stage.preset-pulse .optical-frame,
+      .glow-stage.preset-pulse .bloom-layer {
+        animation: organicBreathe calc(var(--edge-speed, 3.6s) * 0.85) ease-in-out infinite;
+      }
+
+      /* Ambient Video Mode — Pure Rec. 709 true-black 4-edge + 4-corner cinema bloom */
+      .glow-stage.ambient-mode .chromatic-stack,
+      .glow-stage.ambient-mode .optical-frame,
+      .glow-stage.ambient-mode .static-sheen {
+        opacity: 0 !important;
+      }
+      .glow-stage.ambient-mode .ambient-rim {
+        opacity: 1;
+      }
+
+      .ambient-rim {
+        position: fixed;
+        inset: 0;
+        opacity: 0;
+        pointer-events: none;
+        transition: opacity 0.25s ease;
+      }
+      .amb-top, .amb-bottom {
+        position: absolute;
+        left: 0;
+        width: 100vw;
+        height: var(--edge-thickness, 5px);
+        filter: blur(1.5px);
+        transition: background 120ms linear;
+      }
+      .amb-top { top: 0; }
+      .amb-bottom { bottom: 0; }
+      .amb-left, .amb-right {
+        position: absolute;
+        top: 0;
+        width: var(--edge-thickness, 5px);
+        height: 100vh;
+        filter: blur(1.5px);
+        transition: background 120ms linear;
+      }
+      .amb-left { left: 0; }
+      .amb-right { right: 0; }
+
+      @keyframes spinAngle {
+        from { --glow-angle: 0deg; }
+        to { --glow-angle: 360deg; }
+      }
+      @keyframes spinAngleReverse {
+        from { --glow-angle-2: 360deg; }
+        to { --glow-angle-2: 0deg; }
+      }
+      @keyframes organicBreathe {
+        0%, 100% { opacity: 0.48; filter: brightness(0.92); }
+        50% { opacity: 1; filter: brightness(1.18); }
+      }
+
+      /* Desktop-Wide Animated Aegis Agent Cursor */
+      .ages-desktop-cursor {
+        position: fixed;
+        left: 0;
+        top: 0;
+        z-index: 9999;
+        pointer-events: none;
+        opacity: 0;
+        transform: translate(50vw, 48px) scale(0.85);
+        transition: opacity 0.22s ease;
+        will-change: transform, opacity;
+      }
+      .ages-desktop-cursor.visible { opacity: 1; }
+      .ages-cursor-ripple {
+        position: absolute;
+        left: -14px;
+        top: -14px;
+        width: 32px;
+        height: 32px;
+        border-radius: 999px;
+        border: 2.5px solid #38bdf8;
+        background: rgba(56, 189, 248, 0.22);
+        opacity: 0;
+        transform: scale(0.3);
+      }
+      .ages-desktop-cursor.clicking .ages-cursor-ripple {
+        animation: cursorRipple 0.65s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+      }
+      @keyframes cursorRipple {
+        0% { opacity: 0.95; transform: scale(0.35); }
+        100% { opacity: 0; transform: scale(2.1); }
+      }
+      .ages-cursor-pill {
+        position: absolute;
+        left: 18px;
+        top: 20px;
+        padding: 4px 10px;
+        border-radius: 999px;
+        background: linear-gradient(135deg, #2563eb, #38bdf8);
+        border: 1px solid rgba(255, 255, 255, 0.35);
+        color: #ffffff;
+        font-size: 11px;
+        font-weight: 700;
+        letter-spacing: 0.01em;
+        white-space: nowrap;
+        box-shadow: 0 8px 22px rgba(37, 99, 235, 0.45);
+      }
+    </style>
+  </head>
+  <body>
+    <div class="glow-stage" id="stage">
+      <!-- Layer 1: Soft Unclipped Atmospheric Bloom & Corner Light Pools -->
+      <div class="bloom-layer">
+        <div class="bloom-edge-top" id="bloomTop"></div>
+        <div class="bloom-edge-bottom" id="bloomBottom"></div>
+        <div class="bloom-edge-left" id="bloomLeft"></div>
+        <div class="bloom-edge-right" id="bloomRight"></div>
+        <div class="corner-pool cp-tl" id="cTl"></div>
+        <div class="corner-pool cp-tr" id="cTr"></div>
+        <div class="corner-pool cp-bl" id="cBl"></div>
+        <div class="corner-pool cp-br" id="cBr"></div>
+      </div>
+
+      <!-- Layer 2: Multi-Stage Optical Inset Glass Glow + Living Specular Sheen (Static / Phase / Pulse) -->
+      <div class="optical-frame" id="opticalFrame"></div>
+      <div class="static-sheen" id="staticSheen"></div>
+
+      <!-- Layer 3: Liquid Chromatic Stack (Rainbow Flow & Aurora) -->
+      <div class="chromatic-stack">
+        <div class="chromatic-aura"></div>
+        <div class="chromatic-mid"></div>
+        <div class="chromatic-rim"></div>
+        <div class="chromatic-specular"></div>
+      </div>
+
+      <!-- Ambient Cinema Crisp Rim -->
+      <div class="ambient-rim">
+        <div class="amb-top" id="ambTop"></div>
+        <div class="amb-bottom" id="ambBottom"></div>
+        <div class="amb-left" id="ambLeft"></div>
+        <div class="amb-right" id="ambRight"></div>
+      </div>
+    </div>
+
+    <div class="ages-desktop-cursor" id="agesCursor">
+      <div class="ages-cursor-ripple"></div>
+      <svg width="26" height="28" viewBox="0 0 26 28" style="filter: drop-shadow(0 4px 8px rgba(0,0,0,0.5));">
+        <path
+          d="M3 2 L3 21 L8.2 16.6 L11.6 24.6 L15 23.2 L11.7 15.4 L18.4 15 Z"
+          fill="#3380FF"
+          stroke="#ffffff"
+          stroke-width="1.8"
+          stroke-linejoin="round"
+        />
+      </svg>
+      <div class="ages-cursor-pill" id="agesCursorLabel">Aegis</div>
+    </div>
+
+    <script>
+      const stage = document.getElementById('stage');
+      const bloomTop = document.getElementById('bloomTop');
+      const bloomBottom = document.getElementById('bloomBottom');
+      const bloomLeft = document.getElementById('bloomLeft');
+      const bloomRight = document.getElementById('bloomRight');
+      const cTl = document.getElementById('cTl');
+      const cTr = document.getElementById('cTr');
+      const cBl = document.getElementById('cBl');
+      const cBr = document.getElementById('cBr');
+      const ambTop = document.getElementById('ambTop');
+      const ambBottom = document.getElementById('ambBottom');
+      const ambLeft = document.getElementById('ambLeft');
+      const ambRight = document.getElementById('ambRight');
+      const agesCursor = document.getElementById('agesCursor');
+      const agesCursorLabel = document.getElementById('agesCursorLabel');
+
+      let hideTimer = null;
+      let cursorHideTimer = null;
+      let cursorAnimRaf = null;
+      let curCursorX = Math.round(window.innerWidth * 0.5);
+      let curCursorY = 64;
+
+      let settings = {
+        enabled: true,
+        preset: 'phase_adaptive',
+        customColor: '#38bdf8',
+        phaseColors: {
+          listening: '#38bdf8',
+          thinking: '#a78bfa',
+          working: '#d96b52',
+          speaking: '#f5b544',
+        },
+        intensity: 0.9,
+        thickness: 5,
+        animationSpeed: 1.0,
+        fullscreenAmbilight: true,
+      };
+
+      function hexToRgbTuple(hex) {
+        const clean = String(hex || '#38bdf8').replace('#', '').trim();
+        const full = clean.length === 3 ? clean.split('').map((c) => c + c).join('') : clean.padEnd(6, '0').slice(0, 6);
+        const n = parseInt(full, 16);
+        if (Number.isNaN(n)) return [56, 189, 248];
+        return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
+      }
+
+      function mixRgb(rgb, target, weight) {
+        return [
+          Math.round(rgb[0] * (1 - weight) + target[0] * weight),
+          Math.round(rgb[1] * (1 - weight) + target[1] * weight),
+          Math.round(rgb[2] * (1 - weight) + target[2] * weight),
+        ];
+      }
+
+      function computeDeepCompanion(rgb) {
+        // Subtle chromatic shift for rich physical LED/glass depth
+        return [
+          Math.min(255, Math.round(rgb[0] * 0.72 + rgb[2] * 0.28)),
+          Math.min(255, Math.round(rgb[1] * 0.65 + rgb[0] * 0.2)),
+          Math.min(255, Math.round(rgb[2] * 0.8 + rgb[1] * 0.25)),
+        ];
+      }
+
+      function gateTrueBlackRgba(sample) {
+        if (!Array.isArray(sample) || sample.length < 3) return [0, 0, 0, 0];
+        const r = Number(sample[0]) || 0;
+        const g = Number(sample[1]) || 0;
+        const b = Number(sample[2]) || 0;
+        const explicitAlpha = sample.length >= 4 && typeof sample[3] === 'number' ? sample[3] : null;
+        const y = 0.2126 * r + 0.7152 * g + 0.0722 * b;
+        const maxC = Math.max(r, g, b);
+        const minC = Math.min(r, g, b);
+        const chroma = maxC - minC;
+        if (y < 22 || (maxC < 30 && chroma < 14)) {
+          return [0, 0, 0, 0];
+        }
+        const t = Math.max(0, Math.min(1, (y - 22) / 30));
+        const smooth = t * t * (3 - 2 * t);
+        const alpha = explicitAlpha !== null ? Math.min(explicitAlpha, smooth) : smooth;
+        return [Math.round(r), Math.round(g), Math.round(b), Number(alpha.toFixed(3))];
+      }
+
+      function applySettingsVars(next) {
+        if (next && typeof next === 'object') {
+          settings = {
+            ...settings,
+            ...next,
+            phaseColors: { ...settings.phaseColors, ...(next.phaseColors || {}) },
+          };
+        }
+        const thick = Math.max(2, Math.min(14, Number(settings.thickness || 5)));
+        const bloom = Math.round(24 + thick * 4.2);
+        const intensity = Math.max(0.15, Math.min(1, Number(settings.intensity ?? 0.9)));
+        const speed = Math.max(0.4, Math.min(2.5, Number(settings.animationSpeed ?? 1.0)));
+        document.documentElement.style.setProperty('--edge-thickness', `${thick}px`);
+        document.documentElement.style.setProperty('--edge-bloom', `${bloom}px`);
+        document.documentElement.style.setProperty('--edge-intensity', String(intensity));
+        document.documentElement.style.setProperty('--edge-speed', `${(3.6 / speed).toFixed(2)}s`);
+      }
+
+      function clearPresetClasses() {
+        stage.classList.remove(
+          'preset-phase_adaptive',
+          'preset-rainbow_flow',
+          'preset-aurora',
+          'preset-pulse',
+          'preset-custom_solid',
+          'ambient-mode',
+        );
+      }
+
+      function applyVelvetSolid(rgb) {
+        const core = mixRgb(rgb, [255, 255, 255], 0.52);
+        const deep = computeDeepCompanion(rgb);
+        document.documentElement.style.setProperty('--glow-rgb', `${rgb[0]}, ${rgb[1]}, ${rgb[2]}`);
+        document.documentElement.style.setProperty('--glow-core-rgb', `${core[0]}, ${core[1]}, ${core[2]}`);
+        document.documentElement.style.setProperty('--glow-deep-rgb', `${deep[0]}, ${deep[1]}, ${deep[2]}`);
+
+        const rgba = (c, a) => `rgba(${c[0]}, ${c[1]}, ${c[2]}, ${a})`;
+
+        // Exponential multi-stop inward feather (0% -> 24% -> 58% -> 100% transparent) — zero hard line!
+        bloomTop.style.background = `linear-gradient(180deg, ${rgba(rgb, 0.56)} 0%, ${rgba(rgb, 0.24)} 26%, ${rgba(deep, 0.08)} 58%, transparent 100%)`;
+        bloomBottom.style.background = `linear-gradient(0deg, ${rgba(rgb, 0.56)} 0%, ${rgba(rgb, 0.24)} 26%, ${rgba(deep, 0.08)} 58%, transparent 100%)`;
+        bloomLeft.style.background = `linear-gradient(90deg, ${rgba(rgb, 0.54)} 0%, ${rgba(rgb, 0.22)} 26%, ${rgba(deep, 0.07)} 58%, transparent 100%)`;
+        bloomRight.style.background = `linear-gradient(270deg, ${rgba(rgb, 0.54)} 0%, ${rgba(rgb, 0.22)} 26%, ${rgba(deep, 0.07)} 58%, transparent 100%)`;
+
+        // Silky unclipped corner blooms
+        cTl.style.background = `radial-gradient(ellipse at 24% 24%, ${rgba(core, 0.65)} 0%, ${rgba(rgb, 0.36)} 32%, ${rgba(deep, 0.12)} 60%, transparent 78%)`;
+        cTr.style.background = `radial-gradient(ellipse at 76% 24%, ${rgba(core, 0.65)} 0%, ${rgba(rgb, 0.36)} 32%, ${rgba(deep, 0.12)} 60%, transparent 78%)`;
+        cBl.style.background = `radial-gradient(ellipse at 24% 76%, ${rgba(core, 0.58)} 0%, ${rgba(rgb, 0.32)} 32%, ${rgba(deep, 0.1)} 60%, transparent 78%)`;
+        cBr.style.background = `radial-gradient(ellipse at 76% 76%, ${rgba(core, 0.58)} 0%, ${rgba(rgb, 0.32)} 32%, ${rgba(deep, 0.1)} 60%, transparent 78%)`;
+      }
+
+      function applyPhaseMode(phase) {
+        clearPresetClasses();
+        const preset = settings.preset || 'phase_adaptive';
+        stage.classList.add(`preset-${preset}`);
+        let hex = settings.customColor || '#38bdf8';
+        if (preset === 'phase_adaptive' || preset === 'pulse') {
+          hex = (settings.phaseColors && settings.phaseColors[phase]) || hex;
+        }
+        const rgb = hexToRgbTuple(hex);
+        document.documentElement.style.setProperty('--glow-primary', hex);
+        applyVelvetSolid(rgb);
+      }
+
+      function applyAmbientPerimeter(corners, edges) {
+        clearPresetClasses();
+        stage.classList.add('ambient-mode');
+        const toCss = (sample, scale = 1) => {
+          const [r, g, b, a] = gateTrueBlackRgba(sample);
+          return `rgba(${r}, ${g}, ${b}, ${Number((a * scale).toFixed(3))})`;
+        };
+        const mkStops = (arr, scale = 1) =>
+          arr.map((rgb, i) => `${toCss(rgb, scale)} ${Math.round((i / Math.max(1, arr.length - 1)) * 100)}%`).join(', ');
+
+        const tl = edges?.top?.[0] || corners?.tl || [0, 0, 0, 0];
+        const tr = edges?.top?.[3] || corners?.tr || [0, 0, 0, 0];
+        const bl = edges?.bottom?.[0] || corners?.bl || [0, 0, 0, 0];
+        const br = edges?.bottom?.[3] || corners?.br || [0, 0, 0, 0];
+
+        const topStops = edges?.top?.length ? mkStops(edges.top, 0.94) : `${toCss(tl, 0.94)}, ${toCss(tr, 0.94)}`;
+        const botStops = edges?.bottom?.length ? mkStops(edges.bottom, 0.94) : `${toCss(bl, 0.94)}, ${toCss(br, 0.94)}`;
+        const leftStops = edges?.left?.length ? mkStops(edges.left, 0.94) : `${toCss(tl, 0.94)}, ${toCss(bl, 0.94)}`;
+        const rightStops = edges?.right?.length ? mkStops(edges.right, 0.94) : `${toCss(tr, 0.94)}, ${toCss(br, 0.94)}`;
+
+        ambTop.style.background = `linear-gradient(90deg, ${topStops})`;
+        ambBottom.style.background = `linear-gradient(90deg, ${botStops})`;
+        ambLeft.style.background = `linear-gradient(180deg, ${leftStops})`;
+        ambRight.style.background = `linear-gradient(180deg, ${rightStops})`;
+
+        // Soft cinema diffusion fading smoothly inward
+        bloomTop.style.background = `linear-gradient(180deg, ${toCss(tl, 0.45)} 0%, ${toCss(tr, 0.16)} 46%, transparent 100%)`;
+        bloomBottom.style.background = `linear-gradient(0deg, ${toCss(bl, 0.45)} 0%, ${toCss(br, 0.16)} 46%, transparent 100%)`;
+        bloomLeft.style.background = `linear-gradient(90deg, ${toCss(tl, 0.42)} 0%, ${toCss(bl, 0.14)} 46%, transparent 100%)`;
+        bloomRight.style.background = `linear-gradient(270deg, ${toCss(tr, 0.42)} 0%, ${toCss(br, 0.14)} 46%, transparent 100%)`;
+
+        cTl.style.background = `radial-gradient(ellipse at 26% 26%, ${toCss(tl, 0.78)} 0%, ${toCss(tl, 0.28)} 44%, transparent 76%)`;
+        cTr.style.background = `radial-gradient(ellipse at 74% 26%, ${toCss(tr, 0.78)} 0%, ${toCss(tr, 0.28)} 44%, transparent 76%)`;
+        cBl.style.background = `radial-gradient(ellipse at 26% 74%, ${toCss(bl, 0.74)} 0%, ${toCss(bl, 0.25)} 44%, transparent 76%)`;
+        cBr.style.background = `radial-gradient(ellipse at 74% 74%, ${toCss(br, 0.74)} 0%, ${toCss(br, 0.25)} 44%, transparent 76%)`;
+      }
+
+      function moveDesktopCursor(c) {
+        if (!c || !agesCursor) return;
+        clearTimeout(cursorHideTimer);
+        if (cursorAnimRaf) {
+          cancelAnimationFrame(cursorAnimRaf);
+          cursorAnimRaf = null;
+        }
+        if (c.hide) {
+          agesCursor.classList.remove('visible', 'clicking');
+          return;
+        }
+        const tx = Math.max(8, Math.min(window.innerWidth - 36, Math.round(Number(c.x || window.innerWidth / 2))));
+        const ty = Math.max(8, Math.min(window.innerHeight - 36, Math.round(Number(c.y || 120))));
+        const sx = curCursorX;
+        const sy = curCursorY;
+        const dx = tx - sx;
+        const dy = ty - sy;
+        const dist = Math.hypot(dx, dy);
+        const nx = dist > 1 ? -dy / dist : 0;
+        const ny = dist > 1 ? dx / dist : 1;
+        const dir1 = Math.random() > 0.5 ? 1 : -1;
+        const dir2 = Math.random() > 0.35 ? dir1 : -dir1;
+        const arc1 = Math.min(180, Math.max(28, dist * 0.24)) * dir1;
+        const arc2 = Math.min(140, Math.max(18, dist * 0.16)) * dir2;
+        const c1x = sx + dx * 0.32 + nx * arc1;
+        const c1y = sy + dy * 0.32 + ny * arc1;
+        const c2x = sx + dx * 0.72 + nx * arc2;
+        const c2y = sy + dy * 0.72 + ny * arc2;
+
+        agesCursorLabel.textContent = c.label || 'Aegis';
+        agesCursor.classList.add('visible');
+
+        const travelMs = Math.max(380, Math.min(820, 340 + dist * 0.32));
+        const tStart = performance.now();
+        function stepBezier(now) {
+          const rawT = Math.min(1, (now - tStart) / travelMs);
+          const t = rawT < 0.5 ? 4 * rawT * rawT * rawT : 1 - Math.pow(-2 * rawT + 2, 3) / 2;
+          const u = 1 - t;
+          const bx = u * u * u * sx + 3 * u * u * t * c1x + 3 * u * t * t * c2x + t * t * t * tx;
+          const by = u * u * u * sy + 3 * u * u * t * c1y + 3 * u * t * t * c2y + t * t * t * ty;
+          curCursorX = bx;
+          curCursorY = by;
+          agesCursor.style.transform = `translate(${bx.toFixed(1)}px, ${by.toFixed(1)}px) scale(1)`;
+          if (rawT < 1) {
+            cursorAnimRaf = requestAnimationFrame(stepBezier);
+          } else {
+            curCursorX = tx;
+            curCursorY = ty;
+            cursorAnimRaf = null;
+            if (c.click) {
+              agesCursor.classList.remove('clicking');
+              void agesCursor.offsetWidth;
+              agesCursor.classList.add('clicking');
+            }
+          }
+        }
+        cursorAnimRaf = requestAnimationFrame(stepBezier);
+        cursorHideTimer = setTimeout(() => {
+          agesCursor.classList.remove('visible', 'clicking');
+        }, c.durationMs || 2800);
+      }
+
+      function renderPayload(p) {
+        if (!p) return;
+        if (p.settings) {
+          applySettingsVars(p.settings);
+        }
+        if (p.cursor) {
+          moveDesktopCursor(p.cursor);
+          if (!p.mode && !p.hide && !p.corners && !p.edges) return;
+        }
+        clearTimeout(hideTimer);
+        if (p.hide || settings.enabled === false) {
+          stage.classList.remove('active');
+          return;
+        }
+        if (p.mode === 'ambient' && (p.corners || p.edges)) {
+          if (p.alpha === 0) {
+            stage.classList.remove('active');
+            return;
+          }
+          applyAmbientPerimeter(p.corners, p.edges);
+          stage.classList.add('active');
+          return;
+        }
+        if (p.mode === 'listening' || p.mode === 'thinking' || p.mode === 'working' || p.mode === 'speaking') {
+          applyPhaseMode(p.mode);
+          stage.classList.add('active');
+          if (p.previewMs && Number(p.previewMs) > 0) {
+            hideTimer = setTimeout(() => {
+              stage.classList.remove('active');
+            }, Number(p.previewMs));
+          }
+          return;
+        }
+      }
+
+      applySettingsVars(settings);
+      if (window.agesDesktop && window.agesDesktop.onGlowUpdate) {
+        window.agesDesktop.onGlowUpdate(renderPayload);
+      }
+    </script>
+  </body>
+</html>

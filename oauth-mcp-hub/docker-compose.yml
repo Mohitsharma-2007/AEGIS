@@ -1,0 +1,41 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: aegis_hub
+      POSTGRES_USER: aegis
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-aegis_pass}
+    volumes:
+      - pg_data:/var/lib/postgresql/data
+    restart: unless-stopped
+
+  nango:
+    image: nangohq/nango-server:latest
+    ports:
+      - "3003:3003"
+    environment:
+      SERVER_URL: ${APP_URL:-http://localhost:3000}
+      NANGO_SECRET_KEY: ${NANGO_SECRET_KEY:-nango_dev_secret}
+      DATABASE_URL: ${DATABASE_URL:-postgres://aegis:aegis_pass@postgres:5432/aegis_hub}
+    depends_on:
+      - postgres
+    restart: unless-stopped
+
+  activepieces:
+    image: activepieces/activepieces:latest
+    ports:
+      - "8082:80"
+    environment:
+      AP_FRONTEND_URL: ${APP_URL:-http://localhost:3000}
+      AP_ENGINE_EXECUTABLE_PATH: dist/packages/engine/main.js
+      AP_POSTGRES_DATABASE: aegis_hub
+      AP_POSTGRES_HOST: postgres
+      AP_POSTGRES_PORT: "5432"
+      AP_POSTGRES_USERNAME: aegis
+      AP_POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-aegis_pass}
+    depends_on:
+      - postgres
+    restart: unless-stopped
+
+volumes:
+  pg_data:

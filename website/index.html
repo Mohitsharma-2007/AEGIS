@@ -1,0 +1,997 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Aegis AI — Native Windows OS Copilot, Cloud Portal &amp; Admin</title>
+    <meta name="description" content="Aegis AI: a native Windows 11 AI copilot with screen drawing, 155 tools, Composio OAuth MCP, a cloud portal with Free/Pro/Enterprise plans, and a one-click Hackathon Judge mode." />
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Crect width='24' height='24' rx='6' fill='%23d96b52'/%3E%3Cpath d='M12 5L6 19h3l1.2-3.2h3.6L15 19h3L12 5zm.8 8h-1.6L12 10l.8 3z' fill='white'/%3E%3C/svg%3E" />
+    <style>
+      :root {
+        --bg: #0c0c0e;
+        --surface: #0e0e11;
+        --card: #141418;
+        --card-hover: #19191f;
+        --border: rgba(255, 255, 255, 0.08);
+        --border-strong: rgba(217, 107, 82, 0.36);
+        --fg: #f4f4f6;
+        --muted: #9898a1;
+        --subtle: #64646d;
+        --coral: #d96b52;
+        --coral-soft: rgba(217, 107, 82, 0.14);
+        --cyan: #38bdf8;
+        --emerald: #34d399;
+      }
+      * { box-sizing: border-box; margin: 0; padding: 0; }
+      html { scroll-behavior: smooth; }
+      body {
+        background: var(--bg);
+        color: var(--fg);
+        font-family: 'Segoe UI Variable', 'Segoe UI', Inter, system-ui, -apple-system, sans-serif;
+        line-height: 1.55;
+        -webkit-font-smoothing: antialiased;
+        overflow-x: hidden;
+      }
+      .wrap { max-width: 1180px; margin: 0 auto; padding: 0 24px; }
+
+      /* Coss-inspired Top Nav */
+      nav {
+        position: sticky; top: 0; z-index: 40;
+        backdrop-filter: blur(16px);
+        background: rgba(12, 12, 14, 0.82);
+        border-bottom: 1px solid var(--border);
+      }
+      .nav-inner {
+        display: flex; align-items: center; justify-content: space-between;
+        height: 62px; gap: 16px;
+      }
+      .brand { display: flex; align-items: center; gap: 10px; font-weight: 700; font-size: 16px; letter-spacing: -0.02em; }
+      .brand-mark {
+        width: 28px; height: 28px; border-radius: 9px;
+        background: linear-gradient(135deg, var(--coral), #a84530);
+        display: grid; place-items: center; box-shadow: 0 0 20px rgba(217, 107, 82, 0.35);
+      }
+      .nav-links { display: flex; align-items: center; gap: 22px; font-size: 13px; color: var(--muted); }
+      .nav-links a { color: inherit; text-decoration: none; transition: color 150ms ease; }
+      .nav-links a:hover { color: var(--fg); }
+      .nav-actions { display: flex; align-items: center; gap: 10px; }
+
+      /* RareUI + Bencho Buttons */
+      .btn {
+        display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+        padding: 9px 15px; border-radius: 10px; font-size: 13px; font-weight: 600;
+        border: 1px solid var(--border); background: var(--card); color: var(--fg);
+        cursor: pointer; text-decoration: none;
+        transition: transform 180ms cubic-bezier(0.22, 1, 0.36, 1), background 180ms ease, border-color 180ms ease;
+      }
+      .btn:hover { transform: translateY(-1px); background: var(--card-hover); border-color: rgba(255,255,255,0.18); }
+      .btn:active { transform: scale(0.98); }
+      .btn-coral {
+        background: var(--coral); border-color: rgba(255,180,162,0.35); color: #fff;
+        box-shadow: 0 8px 24px rgba(217, 107, 82, 0.28);
+      }
+      .btn-coral:hover { background: #e1765e; }
+
+      /* Hero & Intro Motion Reel */
+      .hero { padding: 56px 0 36px; }
+      .eyebrow {
+        display: inline-flex; align-items: center; gap: 8px; padding: 5px 12px;
+        border-radius: 999px; background: var(--coral-soft); border: 1px solid var(--border-strong);
+        color: #f2a18f; font-size: 12px; font-weight: 600; margin-bottom: 18px;
+      }
+      h1 {
+        font-size: clamp(32px, 5vw, 54px); line-height: 1.08; letter-spacing: -0.035em;
+        font-weight: 700; max-width: 820px;
+      }
+      h1 span { color: var(--coral); }
+      .hero-sub { margin-top: 16px; max-width: 680px; color: var(--muted); font-size: 16px; }
+      .hero-cta { margin-top: 24px; display: flex; flex-wrap: wrap; gap: 12px; }
+
+      .reel-card {
+        margin-top: 34px; border-radius: 18px; overflow: hidden;
+        background: var(--surface); border: 1px solid var(--border);
+        box-shadow: 0 24px 70px rgba(0, 0, 0, 0.65);
+      }
+      .reel-top {
+        display: flex; align-items: center; justify-content: space-between;
+        padding: 12px 16px; border-bottom: 1px solid var(--border); background: #111115;
+        font-size: 12px; color: var(--muted);
+      }
+      .reel-stage {
+        position: relative; aspect-ratio: 16 / 9; max-height: 460px; width: 100%;
+        background: radial-gradient(circle at 20% 20%, rgba(217,107,82,0.18), transparent 45%),
+                    radial-gradient(circle at 80% 75%, rgba(56,189,248,0.14), transparent 45%),
+                    #0b0b0e;
+        display: flex; align-items: center; justify-content: center; overflow: hidden;
+      }
+      .reel-stage video, .reel-stage img { width: 100%; height: 100%; object-fit: cover; display: block; }
+      .motion-scene {
+        position: relative; width: 100%; height: 100%; padding: 32px;
+        display: grid; grid-template-columns: 1.15fr 0.85fr; gap: 24px; align-items: center;
+      }
+      .motion-badge { font-size: 11px; text-transform: uppercase; letter-spacing: 0.08em; color: var(--coral); font-weight: 700; }
+      .motion-title { font-size: 28px; font-weight: 700; letter-spacing: -0.025em; margin-top: 6px; }
+      .motion-desc { color: var(--muted); font-size: 14px; margin-top: 10px; max-width: 460px; }
+      .motion-pills { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 16px; }
+      .pill { padding: 5px 10px; border-radius: 8px; background: var(--card); border: 1px solid var(--border); font-size: 12px; color: #d4d4dc; }
+      .motion-visual {
+        border-radius: 14px; background: var(--card); border: 1px solid var(--border);
+        padding: 18px; display: flex; flex-direction: column; gap: 12px;
+      }
+      .pulse-line { height: 6px; border-radius: 999px; background: rgba(255,255,255,0.06); overflow: hidden; }
+      .pulse-line > i { display: block; height: 100%; width: 72%; background: linear-gradient(90deg, var(--coral), var(--cyan)); animation: slideBar 2.6s ease-in-out infinite alternate; }
+      @keyframes slideBar { from { width: 28%; } to { width: 92%; } }
+
+      /* Sections */
+      section { padding: 54px 0; border-top: 1px solid var(--border); }
+      .sec-head { margin-bottom: 24px; }
+      .sec-head h2 { font-size: 28px; letter-spacing: -0.025em; }
+      .sec-head p { color: var(--muted); margin-top: 6px; font-size: 14px; }
+
+      /* BoardUI Grid */
+      .grid-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; }
+      .grid-2 { display: grid; grid-template-columns: repeat(2, 1fr); gap: 16px; }
+      @media (max-width: 860px) { .grid-3, .grid-2, .motion-scene { grid-template-columns: 1fr; } .nav-links { display: none; } }
+
+      .card {
+        background: var(--card); border: 1px solid var(--border); border-radius: 14px;
+        padding: 20px; transition: transform 200ms ease, border-color 200ms ease, background 200ms ease;
+      }
+      .card:hover { transform: translateY(-2px); border-color: rgba(255,255,255,0.16); background: var(--card-hover); }
+      .card.featured { border-color: var(--border-strong); box-shadow: inset 0 1px 0 rgba(217,107,82,0.35); }
+      .card h3 { font-size: 16px; margin-bottom: 6px; }
+      .card p { color: var(--muted); font-size: 13px; }
+      .price { font-size: 28px; font-weight: 700; margin: 12px 0 4px; letter-spacing: -0.03em; }
+      .price span { font-size: 13px; color: var(--muted); font-weight: 400; }
+      .ul { list-style: none; margin: 14px 0 18px; display: grid; gap: 7px; font-size: 13px; color: #d4d4dc; }
+      .ul li::before { content: "• "; color: var(--coral); font-weight: 700; }
+
+      /* Gallery */
+      .shot-card { border-radius: 12px; overflow: hidden; background: var(--card); border: 1px solid var(--border); }
+      .shot-card img { width: 100%; aspect-ratio: 16 / 10; object-fit: cover; display: block; background: #09090b; }
+      .shot-cap { padding: 10px 12px; font-size: 12px; color: var(--muted); display: flex; justify-content: space-between; }
+
+      /* Auth & Admin Portal */
+      .portal-box { background: var(--surface); border: 1px solid var(--border); border-radius: 16px; padding: 22px; }
+      .tabs { display: flex; gap: 8px; margin-bottom: 18px; flex-wrap: wrap; }
+      .tab {
+        padding: 7px 14px; border-radius: 9px; border: 1px solid var(--border);
+        background: var(--card); color: var(--muted); font-size: 12.5px; font-weight: 600; cursor: pointer;
+      }
+      .tab.active { background: var(--coral); color: #fff; border-color: var(--coral); }
+      .field-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 10px; margin-bottom: 12px; }
+      input, select, textarea {
+        width: 100%; padding: 9px 11px; border-radius: 9px;
+        background: #0b0b0e; border: 1px solid var(--border); color: var(--fg); font-size: 13px;
+      }
+      input:focus, select:focus, textarea:focus { outline: none; border-color: var(--coral); }
+      table { width: 100%; border-collapse: collapse; margin-top: 14px; font-size: 12px; }
+      th, td { text-align: left; padding: 9px 10px; border-bottom: 1px solid var(--border); color: #d4d4dc; }
+      th { color: var(--muted); font-weight: 600; }
+      .mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 11.5px; }
+      .toast { margin-top: 10px; font-size: 12px; color: var(--emerald); min-height: 18px; }
+      footer { padding: 34px 0; border-top: 1px solid var(--border); color: var(--subtle); font-size: 12px; text-align: center; }
+
+      /* Live proof strip + feature architecture */
+      .strip { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin-top: 26px; }
+      .strip-item { background: rgba(255,255,255,0.025); border: 1px solid var(--border); border-radius: 11px; padding: 12px 14px; }
+      .strip-item b { display: block; font-size: 18px; letter-spacing: -0.02em; }
+      .strip-item span { color: var(--muted); font-size: 11.5px; }
+      .arch-strip { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin-top: 18px; }
+      .arch-node { background: #0b0b0e; border: 1px solid var(--border); border-radius: 12px; padding: 14px 16px; }
+      .arch-node h4 { font-size: 13px; margin-bottom: 4px; }
+      .arch-node p { color: var(--muted); font-size: 12px; }
+      .arch-node .mono { color: var(--coral); }
+      .steps { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; margin-top: 18px; }
+      .step { background: var(--card); border: 1px solid var(--border); border-radius: 14px; padding: 18px; }
+      .step-no { width: 28px; height: 28px; border-radius: 9px; display: grid; place-items: center; font-size: 12px; font-weight: 700; background: var(--coral-soft); color: #f2a18f; border: 1px solid var(--border-strong); margin-bottom: 10px; }
+      .step h3 { font-size: 15px; margin-bottom: 5px; }
+      .step p { color: var(--muted); font-size: 12.5px; }
+      .stats-mini { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin: 6px 0 16px; }
+      .stat-tile { background: #0b0b0e; border: 1px solid var(--border); border-radius: 10px; padding: 10px 12px; }
+      .stat-tile b { display: block; font-size: 16px; }
+      .stat-tile span { color: var(--muted); font-size: 11px; }
+      pre.code { background: #0b0b0e; border: 1px solid var(--border); border-radius: 10px; padding: 12px 14px; overflow-x: auto; font-size: 11.5px; color: #cfcfd8; margin-top: 12px; }
+      .inline-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+      @media (max-width: 860px) {
+        .strip, .arch-strip, .steps, .stats-mini { grid-template-columns: 1fr 1fr; }
+      }
+      @media (max-width: 540px) {
+        .strip, .arch-strip, .steps, .stats-mini { grid-template-columns: 1fr; }
+      }
+    </style>
+  </head>
+  <body>
+    <nav>
+      <div class="wrap nav-inner">
+        <div class="brand">
+          <div class="brand-mark">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.2">
+              <path d="M12 3L4 20h4l1.5-4h5l1.5 4h4L12 3z" />
+            </svg>
+          </div>
+          <span>Aegis AI</span>
+        </div>
+        <div class="nav-links">
+          <a href="#intro">Intro &amp; Use Cases</a>
+          <a href="#features">Features</a>
+          <a href="#pricing">Plans</a>
+          <a href="#judge">Judge Quick-Start</a>
+          <a href="#portal">Sign In &amp; Admin</a>
+        </div>
+        <div class="nav-actions">
+          <a class="btn" href="#portal">Sign In</a>
+          <a class="btn btn-coral" id="downloadExeBtn" href="./assets/Aegis-Setup.exe" download>Download .EXE</a>
+        </div>
+      </div>
+    </nav>
+
+    <header class="hero">
+      <div class="wrap">
+        <div class="eyebrow">Hackathon API Ready · Guided Tour Included · Windows 11 Native</div>
+        <h1>Desktop AI that <span>sees, draws &amp; acts</span> across your whole PC.</h1>
+        <p class="hero-sub">
+          Built with a Rust + C Win32 core, Dynamic Notch, 2D/3D screen drawing, 155 native &amp; accessibility tools,
+          Composio OAuth MCP, and a cloud key &amp; tier gateway — ready out of the box for hackathon judges.
+        </p>
+        <div class="hero-cta">
+          <a class="btn btn-coral" href="./assets/Aegis-Setup.exe" download>Download Windows Installer (.EXE)</a>
+          <a class="btn" href="#judge">Hackathon Judge Quick-Start</a>
+          <button class="btn" id="quickJudgeBtn" type="button">Launch Hackathon Judge Mode</button>
+          <a class="btn" href="#portal">Open Sign-In &amp; Admin Portal</a>
+        </div>
+
+        <div class="reel-card" id="intro">
+          <div class="reel-top">
+            <span id="reelCaption">Now playing: Agent Desktop in action - screen-aware automation</span>
+            <div style="display:flex;gap:8px;align-items:center;">
+              <label class="btn" style="padding:4px 10px;font-size:11px;">
+                Load Video Clip
+                <input type="file" id="videoClipInput" accept="video/*" style="display:none;" />
+              </label>
+              <button class="btn" style="padding:4px 10px;font-size:11px;" id="cycleSceneBtn" type="button">Next Scene</button>
+            </div>
+          </div>
+          <div class="reel-stage" id="reelStage">
+            <video id="showcaseVideo" controls autoplay muted loop playsinline preload="metadata"
+              poster="./assets/shots/desktop-poster.png" src="./assets/videos/agent-desktop.mp4"></video>
+            <video id="customVideoPlayer" controls playsinline style="display:none;"></video>
+            <div class="motion-scene" id="motionScene" style="display:none;">
+              <div>
+                <div class="motion-badge" id="mBadge">USE CASE 01 · SCREEN &amp; 2D DRAWING</div>
+                <div class="motion-title" id="mTitle">Press Ctrl+Alt, Highlight &amp; Get 2D or 3D Answers</div>
+                <div class="motion-desc" id="mDesc">
+                  Highlight any UI button, chart, or formula with your cursor. Aegis captures the region,
+                  draws step-by-step 2D callouts or spins up an interactive 3D model, and guides your click.
+                </div>
+                <div class="motion-pills" id="mPills">
+                  <span class="pill">Ctrl+Alt Cursor Highlight</span>
+                  <span class="pill">Ctrl+Win Live Dictate</span>
+                  <span class="pill">Win+Shift+S Native Snip</span>
+                </div>
+              </div>
+              <div class="motion-visual">
+                <div style="display:flex;justify-content:space-between;font-size:12px;">
+                  <span style="color:var(--muted);">Aegis Runtime Pipeline</span>
+                  <span style="color:var(--emerald);font-weight:600;">155 Tools · Online</span>
+                </div>
+                <div class="pulse-line"><i></i></div>
+                <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;font-size:12px;">
+                  <div style="padding:10px;border-radius:10px;background:#0e0e11;border:1px solid var(--border);">
+                    <div style="color:var(--muted);font-size:11px;">Notch &amp; Cursor</div>
+                    <div style="font-weight:700;margin-top:2px;">HeyClicky 60fps</div>
+                  </div>
+                  <div style="padding:10px;border-radius:10px;background:#0e0e11;border:1px solid var(--border);">
+                    <div style="color:var(--muted);font-size:11px;">OAuth &amp; Usage</div>
+                    <div style="font-weight:700;margin-top:2px;">Composio MCP + Portal</div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="strip">
+          <div class="strip-item"><b>155</b><span>native, UIA &amp; cloud tools</span></div>
+          <div class="strip-item"><b>2D + 3D</b><span>live screen drawing &amp; models</span></div>
+          <div class="strip-item"><b>2,048+</b><span>Composio OAuth app connectors</span></div>
+          <div class="strip-item"><b>API-first</b><span>judge mode with zero MCP setup</span></div>
+        </div>
+      </div>
+    </header>
+
+    <section id="features">
+      <div class="wrap">
+        <div class="sec-head">
+          <h2>One desktop copilot. Every layer of your PC.</h2>
+          <p>Native Windows control, a dynamic notch, live 2D/3D guidance and a cloud gateway - wired together, not bolted on.</p>
+        </div>
+        <div class="grid-3">
+          <div class="card">
+            <h3>Rust + C Win32 Core</h3>
+            <p>Sub-50ms window awareness, UI Automation, global hotkeys, tray residency and crash-safe native calls.</p>
+          </div>
+          <div class="card">
+            <h3>Dynamic Notch &amp; Cursor HUD</h3>
+            <p>Obsidian notch with coral accents, live agent status, task clips, voice controls and a color-synced cursor ring.</p>
+          </div>
+          <div class="card">
+            <h3>2D &amp; 3D Screen Drawing</h3>
+            <p>Highlight any region, get step-by-step callouts or an interactive 3D model, then follow the spotlight to the right click.</p>
+          </div>
+          <div class="card">
+            <h3>Multi-Agent + 155 Tools</h3>
+            <p>Fleet orchestration across desktop UIA, Playwright browser, filesystem/shell, MCP hosts and OAuth connectors.</p>
+          </div>
+          <div class="card">
+            <h3>7-Type Memory</h3>
+            <p>Preferences, projects, people, procedures and context persist across sessions with local SQLite storage.</p>
+          </div>
+          <div class="card">
+            <h3>Cloud Portal &amp; API Gateway</h3>
+            <p>Google or User ID sign-in, Free/Pro/Enterprise quotas, online API keys and admin analytics in one deployment.</p>
+          </div>
+        </div>
+        <div class="arch-strip">
+          <div class="arch-node">
+            <h4>1. Native Windows layer</h4>
+            <p>Win32 + Rust <span class="mono">aegis_core.dll</span>, global hotkeys, cursor HUD, notch, overlay, screen capture.</p>
+          </div>
+          <div class="arch-node">
+            <h4>2. Local Aegis runtime</h4>
+            <p>Electron + React on <span class="mono">:4320</span>, SQLite memory, 155 tools, CUDA voice sidecar on <span class="mono">:4325</span>.</p>
+          </div>
+          <div class="arch-node">
+            <h4>3. Cloud + distribution</h4>
+            <p>Aegis portal on <span class="mono">mcp-server</span>, auth, plans, keys, Composio OAuth MCP, website and Windows <span class="mono">.exe</span>.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="pricing">
+      <div class="wrap">
+        <div class="sec-head">
+          <h2>Plans &amp; Online API Access</h2>
+          <p>Managed centrally via Aegis Cloud Portal with online API key routing and per-user quotas.</p>
+        </div>
+        <div class="grid-3">
+          <div class="card">
+            <h3>Free Tier</h3>
+            <p>Great for trying voice, Notch, and core desktop workflows.</p>
+            <div class="price">$0 <span>/ month</span></div>
+            <ul class="ul">
+              <li>50 cloud AI requests / day</li>
+              <li>25 tool &amp; browser calls / day</li>
+              <li>Local Windows UIA &amp; 2D/3D overlay</li>
+              <li>Auto-guided onboarding &amp; tour</li>
+            </ul>
+            <button class="btn" style="width:100%;" onclick="selectPlan('free')">Start Free Tier</button>
+          </div>
+          <div class="card featured">
+            <h3>Pro Plan</h3>
+            <p>Full hackathon &amp; daily power mode with managed cloud API keys.</p>
+            <div class="price">$15 <span>/ month</span></div>
+            <ul class="ul">
+              <li>2,500 cloud AI requests / day</li>
+              <li>1,000 Composio OAuth &amp; MCP tool calls / day</li>
+              <li>Priority Hackathon Judge API key access</li>
+              <li>Full multi-agent &amp; 7-type memory sync</li>
+            </ul>
+            <button class="btn btn-coral" style="width:100%;" onclick="selectPlan('pro')">Activate Pro Plan</button>
+          </div>
+          <div class="card">
+            <h3>Enterprise</h3>
+            <p>Custom fleets, dedicated API pools, RBAC, and SLA governance.</p>
+            <div class="price">Custom <span>/ org</span></div>
+            <ul class="ul">
+              <li>Unlimited / custom token &amp; tool quotas</li>
+              <li>Dedicated client API keys &amp; audit logs</li>
+              <li>Private OAuth clients &amp; custom MCP hosts</li>
+              <li>Direct engineering onboarding</li>
+            </ul>
+            <button class="btn" style="width:100%;" onclick="openEnterpriseModal()">Talk to Enterprise</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="gallery">
+      <div class="wrap">
+        <div class="sec-head">
+          <h2>Product Visuals &amp; Promo Gallery</h2>
+          <p>Live screenshots and showcase captures ready for presentations, demos, and ad creatives.</p>
+        </div>
+        <div class="grid-3" id="galleryGrid">
+          <div class="shot-card">
+            <img src="./assets/shots/workspace.png" alt="Aegis Workspace with Hackathon Judge Mode" onerror="this.style.background='#141418'" />
+            <div class="shot-cap"><span>Workspace &amp; Judge Mode Banner</span><span class="mono">LIVE APP</span></div>
+          </div>
+          <div class="shot-card">
+            <img src="./assets/shots/agents.png" alt="Aegis multi-agent dispatcher" onerror="this.style.background='#141418'" />
+            <div class="shot-cap"><span>Multi-Agent Dispatcher</span><span class="mono">JOB ID</span></div>
+          </div>
+          <div class="shot-card">
+            <img src="./assets/shots/plugins.png" alt="Plugins, MCP servers and Composio OAuth connectors" onerror="this.style.background='#141418'" />
+            <div class="shot-cap"><span>Plugins, MCP &amp; Composio OAuth</span><span class="mono">155 TOOLS</span></div>
+          </div>
+          <div class="shot-card">
+            <img src="./assets/shots/guided-tour.png" alt="Onboarding with Hackathon Judge Mode and guided tour" onerror="this.style.background='#141418'" />
+            <div class="shot-cap"><span>Judge Onboarding &amp; Guided Tour</span><span class="mono">1 OF 5</span></div>
+          </div>
+          <div class="shot-card">
+            <img src="./assets/shots/settings.png" alt="Settings, theme and cursor customization" onerror="this.style.background='#141418'" />
+            <div class="shot-cap"><span>Theme, Cursor &amp; Windows Controls</span><span class="mono">OBSIDIAN</span></div>
+          </div>
+          <div class="shot-card">
+            <img src="./assets/shots/website-portal.png" alt="Cloud portal with plans, judge pass and admin analytics" onerror="this.style.background='#141418'" />
+            <div class="shot-cap"><span>Cloud Portal &amp; Admin Analytics</span><span class="mono">:4320</span></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="judge">
+      <div class="wrap">
+        <div class="sec-head">
+          <h2>Hackathon Judge Quick-Start</h2>
+          <p>Everything a judge needs in under three minutes. No Gemini Web MCP setup, no local API-key hunting.</p>
+        </div>
+        <div class="steps">
+          <div class="step">
+            <div class="step-no">1</div>
+            <h3>Install Aegis on Windows 11</h3>
+            <p>Download the signed <span class="mono">Aegis-Setup.exe</span>, launch it, and let the tray app start. The installer bundles the native core and server.</p>
+            <div class="inline-actions"><a class="btn btn-coral" href="./assets/Aegis-Setup.exe" download>Download .EXE</a></div>
+          </div>
+          <div class="step">
+            <div class="step-no">2</div>
+            <h3>Pick "Hackathon Judge Mode"</h3>
+            <p>Onboarding auto-detects your Windows profile, lets you pick a theme and cursor color, and switches model routing to the best available API provider.</p>
+            <div class="inline-actions"><button class="btn" id="btnJudgeDemoLogin" type="button">Sign in as Demo Judge</button></div>
+          </div>
+          <div class="step">
+            <div class="step-no">3</div>
+            <h3>Tour every feature</h3>
+            <p>Follow the built-in guided tour: Workspace chat, agents, 2D/3D drawing, artifacts, OAuth plugins and memory. A Pro judge pass funds cloud calls.</p>
+            <div class="inline-actions"><button class="btn btn-coral" id="btnJudgePassInline" type="button">Generate Judge Pass</button></div>
+          </div>
+        </div>
+        <div class="grid-2" style="margin-top:16px;">
+          <div class="card">
+            <h3>Windows setup included</h3>
+            <ul class="ul" style="margin-bottom:0;">
+              <li>Launch on Windows startup + tray behavior toggle</li>
+              <li>Hotkeys: <span class="mono">Ctrl+Alt</span> draw/capture, <span class="mono">Ctrl+Win</span> dictate, double-tap <span class="mono">Ctrl</span> quick-type</li>
+              <li><span class="mono">Win+Shift+S</span> stays native Windows Snipping Tool</li>
+              <li>Voice + audio device check in onboarding</li>
+              <li>Live cursor preview synced to <span class="mono">cursor-hud.html</span></li>
+            </ul>
+          </div>
+          <div class="card featured">
+            <h3>Judge API access</h3>
+            <p>Issue a Pro pass below, then use the key with the local runtime or the cloud gateway. Quotas are visible in the admin portal.</p>
+            <pre class="code">POST /api/portal/hackathon-pass
+Authorization: Bearer &lt;portal-token&gt;
+
+GET  /api/portal/verify-key
+x-api-key: aegis_xxx
+GET  /api/portal/usage
+POST /mcp   # 155 tools, quotas enforced per key</pre>
+            <div class="inline-actions">
+              <button class="btn btn-coral" id="btnJudgePassInline2" type="button">Generate Pro Judge Pass</button>
+              <a class="btn" href="#portal">Open Admin Analytics</a>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="portal">
+      <div class="wrap">
+        <div class="sec-head">
+          <h2>Sign In, Hackathon Judge Pass &amp; Cloud Admin Portal</h2>
+          <p>Sign in with Google or User ID + Password, provision Hackathon Judge keys, and manage users, clients, and usage.</p>
+        </div>
+        <div class="portal-box">
+          <div class="tabs">
+            <button class="tab active" data-ptab="auth" type="button">User Login (Google / ID)</button>
+            <button class="tab" data-ptab="admin" type="button">Admin: Users &amp; Clients</button>
+            <button class="tab" data-ptab="keys" type="button">Admin: Online API Keys</button>
+            <button class="tab" data-ptab="enterprise" type="button">Talk to Enterprise</button>
+          </div>
+
+          <div id="ptab-auth">
+            <div class="field-row">
+              <input id="loginUserId" placeholder="User ID or Email (e.g. mohit or judge@hackathon.dev)" />
+              <input id="loginPassword" type="password" placeholder="Password" />
+              <select id="loginPlan">
+                <option value="free">Free Tier</option>
+                <option value="pro" selected>Pro Plan (Hackathon API)</option>
+                <option value="enterprise">Enterprise</option>
+              </select>
+            </div>
+            <div style="display:flex;flex-wrap:wrap;gap:10px;">
+              <button class="btn btn-coral" id="btnLoginCreds" type="button">Sign In with User ID &amp; Password</button>
+              <button class="btn" id="btnLoginGoogle" type="button">Continue with Google</button>
+              <button class="btn" id="btnHackathonPass" type="button">Generate Hackathon Judge Pass</button>
+            </div>
+            <p style="margin-top:10px;font-size:12px;color:var(--muted);">
+              Demo account: <span class="mono">demo</span> / <span class="mono">aegis-demo</span> (Pro).
+              Google sign-in activates real OAuth when <span class="mono">GOOGLE_CLIENT_ID</span> is configured on the server.
+            </p>
+            <div id="sessionCard" style="margin-top:14px;display:none;padding:12px;border-radius:10px;background:var(--card);border:1px solid var(--border);">
+              <div style="font-size:12px;color:var(--muted);">Active Session &amp; Online API Key</div>
+              <div class="mono" id="sessionInfo" style="margin-top:4px;"></div>
+              <div class="inline-actions" style="margin-top:10px;">
+                <button class="btn" style="padding:5px 10px;font-size:11.5px;" id="btnCopyKey" type="button">Copy API Key</button>
+                <button class="btn" style="padding:5px 10px;font-size:11.5px;" id="btnRotateKey" type="button">Rotate Key</button>
+                <button class="btn" style="padding:5px 10px;font-size:11.5px;" id="btnSignOut" type="button">Sign Out</button>
+              </div>
+            </div>
+          </div>
+
+          <div id="ptab-admin" style="display:none;">
+            <div class="field-row" style="margin-bottom:10px;">
+              <input id="adminSecretTop" type="password" placeholder="Admin secret (only when PORTAL_ADMIN_SECRET or MCP_AUTH_TOKEN is set)" />
+            </div>
+            <div class="stats-mini" id="adminStats"></div>
+            <div class="field-row">
+              <input id="newUserId" placeholder="New User / Client ID (e.g. client_acme)" />
+              <input id="newUserName" placeholder="Display Name or Client Org" />
+              <input id="newUserPass" type="password" placeholder="Password" />
+              <select id="newUserPlan">
+                <option value="free">free</option>
+                <option value="pro" selected>pro</option>
+                <option value="enterprise">enterprise</option>
+              </select>
+            </div>
+            <button class="btn btn-coral" id="btnCreateUser" type="button">Create User / Client &amp; Issue Key</button>
+            <table>
+              <thead>
+                <tr><th>User / Client</th><th>Plan</th><th>Usage (AI / Tools)</th><th>API Key</th><th>Actions</th></tr>
+              </thead>
+              <tbody id="usersTbody"></tbody>
+            </table>
+            <h3 style="margin-top:20px;font-size:14px;">Enterprise Inquiries</h3>
+            <div id="inquiriesList" style="margin-top:8px;font-size:12px;color:var(--muted);">No inquiries yet.</div>
+          </div>
+
+          <div id="ptab-keys" style="display:none;">
+            <p style="font-size:13px;color:var(--muted);margin-bottom:12px;">
+              Store online provider keys &amp; Composio OAuth MCP credentials on the server so clients and Hackathon judges run without manual setup.
+            </p>
+            <div class="field-row">
+              <input id="adminSecretInput" type="password" placeholder="Admin Secret (optional if local/open)" />
+              <input id="keyGroq" type="password" placeholder="GROQ_API_KEY" />
+              <input id="keyOpenRouter" type="password" placeholder="OPENROUTER_API_KEY" />
+              <input id="keyNvidia" type="password" placeholder="NVIDIA_NIM_API_KEY" />
+              <input id="keyGemini" type="password" placeholder="GEMINI_API_KEY" />
+              <input id="keyComposio" type="password" placeholder="COMPOSIO_API_KEY" />
+            </div>
+            <button class="btn btn-coral" id="btnSaveOnlineKeys" type="button">Save Online Keys to Gateway</button>
+          </div>
+
+          <div id="ptab-enterprise" style="display:none;">
+            <div class="field-row">
+              <input id="entName" placeholder="Your Name" />
+              <input id="entEmail" placeholder="Work Email" />
+              <input id="entCompany" placeholder="Company / Hackathon Team" />
+            </div>
+            <textarea id="entNotes" rows="3" placeholder="Seats needed, custom OAuth/MCP connectors, or enterprise deployment requirements..."></textarea>
+            <button class="btn btn-coral" style="margin-top:10px;" id="btnSubmitEnterprise" type="button">Request Enterprise Call</button>
+          </div>
+
+          <div class="toast" id="portalToast"></div>
+        </div>
+      </div>
+    </section>
+
+    <footer>
+      <div class="wrap">Aegis AI · Windows 11 Native Copilot · Cloud Gateway &amp; Admin Portal</div>
+    </footer>
+
+    <script>
+      const PORTAL_KEY = 'aegis_cloud_key';
+      const PORTAL_TOKEN = 'aegis_portal_token';
+      const scenes = [
+        {
+          badge: 'USE CASE 01 · AGENT DESKTOP',
+          title: 'A screen-aware agent that operates your PC',
+          desc: 'Watch Aegis inspect windows, understand the UI and complete multi-step desktop tasks with native Win32 and accessibility tools.',
+          pills: ['Native Win32 Control', 'Live Screen Understanding', 'Multi-Step Tasks'],
+          media: './assets/videos/agent-desktop.mp4',
+          poster: './assets/shots/desktop-poster.png',
+          caption: 'Agent Desktop in action — screen-aware automation',
+        },
+        {
+          badge: 'USE CASE 02 · AGENT BROWSER',
+          title: 'Browser + desktop automation in one run',
+          desc: 'Aegis navigates real pages, extracts context and hands results back to the workspace with Playwright and the Chrome companion.',
+          pills: ['Playwright Browser Agent', 'Chrome Companion Sync', 'Page Context Capture'],
+          media: './assets/videos/agent-browser.mp4',
+          poster: './assets/shots/browser-poster.png',
+          caption: 'Agent Browser in action — live page automation',
+        },
+        {
+          badge: 'USE CASE 03 · SCREEN & 2D/3D DRAWING',
+          title: 'Press Ctrl+Alt, Highlight & Get 2D or 3D Answers',
+          desc: 'Highlight any area on screen with your cursor — Aegis captures the region, draws crisp 2D annotations or builds an interactive 3D view, and guides your next click.',
+          pills: ['Ctrl+Alt Cursor Draw', 'Automatic 2D / 3D Routing', 'Follow-the-Click Spotlight'],
+          media: null,
+        },
+        {
+          badge: 'USE CASE 04 · HACKATHON JUDGE READY',
+          title: 'Zero-Friction Judge Pass & Guided Tour',
+          desc: 'Judges can sign in with one click, follow the built-in guided tour, and test cloud API features immediately without setting up external Gemini web bridges.',
+          pills: ['1-Click Judge API Mode', 'Interactive Guided Tour', 'Windows .EXE Installer'],
+          media: null,
+        },
+      ];
+      let sceneIdx = 0;
+      const renderScene = () => {
+        const s = scenes[sceneIdx % scenes.length];
+        const showcase = document.getElementById('showcaseVideo');
+        const custom = document.getElementById('customVideoPlayer');
+        const motion = document.getElementById('motionScene');
+        custom.style.display = 'none';
+        if (s.media) {
+          motion.style.display = 'none';
+          showcase.style.display = 'block';
+          if (showcase.getAttribute('src') !== s.media) {
+            showcase.setAttribute('src', s.media);
+            if (s.poster) showcase.setAttribute('poster', s.poster);
+            showcase.load();
+          }
+          showcase.play().catch(() => {});
+          document.getElementById('reelCaption').textContent = `Now playing: ${s.caption || s.title}`;
+          return;
+        }
+        showcase.pause();
+        showcase.style.display = 'none';
+        motion.style.display = 'grid';
+        document.getElementById('reelCaption').textContent = `Use Case ${(sceneIdx % scenes.length) + 1}/${scenes.length}: ${s.title}`;
+        document.getElementById('mBadge').textContent = s.badge;
+        document.getElementById('mTitle').textContent = s.title;
+        document.getElementById('mDesc').textContent = s.desc;
+        document.getElementById('mPills').innerHTML = s.pills.map((p) => `<span class="pill">${p}</span>`).join('');
+      };
+      document.getElementById('cycleSceneBtn').onclick = () => {
+        sceneIdx += 1;
+        renderScene();
+      };
+      document.getElementById('videoClipInput').onchange = (e) => {
+        const f = e.target.files && e.target.files[0];
+        if (!f) return;
+        const vid = document.getElementById('customVideoPlayer');
+        vid.src = URL.createObjectURL(f);
+        vid.style.display = 'block';
+        document.getElementById('showcaseVideo').style.display = 'none';
+        document.getElementById('motionScene').style.display = 'none';
+        vid.play().catch(() => {});
+        document.getElementById('reelCaption').textContent = `Playing Custom Video: ${f.name}`;
+      };
+
+      const adminSecretValue = () =>
+        document.getElementById('adminSecretTop')?.value ||
+        document.getElementById('adminSecretInput')?.value ||
+        '';
+      const authHeaders = (extra = {}) => {
+        const token = localStorage.getItem(PORTAL_TOKEN);
+        return { ...(token ? { Authorization: `Bearer ${token}` } : {}), ...extra };
+      };
+      const postJson = async (url, body, extra = {}) => {
+        const r = await fetch(url, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', ...authHeaders(extra) },
+          body: JSON.stringify(body || {}),
+        });
+        return r.json();
+      };
+
+
+      const toast = (msg, err = false) => {
+        const el = document.getElementById('portalToast');
+        el.style.color = err ? '#f87171' : '#34d399';
+        el.textContent = msg;
+      };
+
+      document.querySelectorAll('.tab').forEach((btn) => {
+        btn.onclick = () => {
+          document.querySelectorAll('.tab').forEach((b) => b.classList.remove('active'));
+          btn.classList.add('active');
+          const t = btn.dataset.ptab;
+          ['auth', 'admin', 'keys', 'enterprise'].forEach((id) => {
+            document.getElementById('ptab-' + id).style.display = id === t ? 'block' : 'none';
+          });
+          if (t === 'admin') void loadUsers();
+        };
+      });
+
+      const showSession = (data) => {
+        const card = document.getElementById('sessionCard');
+        const info = document.getElementById('sessionInfo');
+        if (!data || !data.user) return;
+        const key = data.apiKey || data.user.apiKey || '';
+        if (data.token) localStorage.setItem(PORTAL_TOKEN, data.token);
+        if (key && !key.includes('...')) localStorage.setItem(PORTAL_KEY, key);
+        localStorage.setItem('aegis_user', JSON.stringify(data.user));
+        card.style.display = 'block';
+        const usage = data.user.usage || {};
+        info.innerHTML =
+          `User: <strong>${data.user.displayName}</strong> (${data.user.id}) · Plan: ${String(data.user.plan).toUpperCase()} · ` +
+          `Key: ${key || localStorage.getItem(PORTAL_KEY)}<br>` +
+          `Usage today: ${usage.aiRequests || 0} AI / ${usage.toolCalls || 0} tools · ` +
+          `Month: ${usage.tokens || 0} tokens` +
+          (data.user.expiresAt ? ` · Pass expires ${new Date(data.user.expiresAt).toLocaleDateString()}` : '');
+      };
+
+      window.selectPlan = (plan) => {
+        document.getElementById('loginPlan').value = plan === 'enterprise' ? 'enterprise' : plan;
+        document.querySelector('.tab[data-ptab="auth"]').click();
+        document.getElementById('portal').scrollIntoView({ behavior: 'smooth' });
+        toast(`Selected ${plan.toUpperCase()} plan — sign in or issue a key below.`);
+      };
+      window.openEnterpriseModal = () => {
+        document.querySelector('.tab[data-ptab="enterprise"]').click();
+        document.getElementById('portal').scrollIntoView({ behavior: 'smooth' });
+      };
+
+      document.getElementById('btnLoginCreds').onclick = async () => {
+        const userId = document.getElementById('loginUserId').value.trim();
+        const password = document.getElementById('loginPassword').value;
+        const plan = document.getElementById('loginPlan').value;
+        try {
+          const j = await postJson('/api/portal/login', { userId, password, plan });
+          if (!j.ok) return toast(j.error || 'Login failed', true);
+          showSession(j);
+          toast(`Signed in as ${j.user.displayName} (${j.user.plan}).`);
+        } catch {
+          toast('Portal server is unreachable. Start mcp-server and try again.', true);
+        }
+      };
+
+      document.getElementById('btnLoginGoogle').onclick = async () => {
+        const plan = document.getElementById('loginPlan').value;
+        try {
+          const probe = await fetch(`/api/portal/auth/google/start?json=1&plan=${encodeURIComponent(plan)}`);
+          const j = await probe.json();
+          if (j.ok && j.url) {
+            window.location.href = j.url;
+            return;
+          }
+        } catch {}
+        // Local/demo deployment without Google OAuth credentials.
+        const demoEmail = 'judge.google@aegis.local';
+        const j = await postJson('/api/portal/login', {
+          provider: 'google',
+          email: demoEmail,
+          displayName: 'Google Judge',
+          plan: document.getElementById('loginPlan').value,
+        });
+        if (!j.ok) return toast(j.error || 'Google login failed', true);
+        showSession(j);
+        toast(`Signed in via Google (demo mode, no OAuth client configured) as ${j.user.displayName}.`);
+      };
+
+      const issueJudgePass = async () => {
+        try {
+          const j = await postJson('/api/portal/hackathon-pass', {});
+          if (!j.ok) return toast(j.error || 'Could not issue Hackathon pass', true);
+          showSession(j);
+          toast('Pro Judge pass ready — copy the API key or launch Aegis Desktop.');
+          document.querySelector('.tab[data-ptab="auth"]').click();
+          document.getElementById('portal').scrollIntoView({ behavior: 'smooth' });
+        } catch {
+          toast('Portal server is unreachable. Start mcp-server and try again.', true);
+        }
+      };
+      document.getElementById('btnHackathonPass').onclick = issueJudgePass;
+      document.getElementById('btnJudgePassInline').onclick = issueJudgePass;
+      document.getElementById('btnJudgePassInline2').onclick = issueJudgePass;
+      document.getElementById('btnJudgeDemoLogin').onclick = async () => {
+        document.getElementById('loginUserId').value = 'demo';
+        document.getElementById('loginPassword').value = 'aegis-demo';
+        document.getElementById('btnLoginCreds').click();
+      };
+      document.getElementById('quickJudgeBtn').onclick = issueJudgePass;
+
+
+      async function loadAnalytics() {
+        const adminSecret = adminSecretValue();
+        try {
+          const r = await fetch('/api/portal/admin/analytics', {
+            headers: authHeaders(adminSecret ? { 'x-admin-secret': adminSecret } : {}),
+          });
+          const j = await r.json();
+          const box = document.getElementById('adminStats');
+          if (!j.ok) {
+            box.innerHTML = `<div class="stat-tile"><b>--</b><span>${j.error || 'Analytics locked'}</span></div>`;
+            return;
+          }
+          const t = j.totals || {};
+          box.innerHTML = `
+            <div class="stat-tile"><b>${t.users || 0}</b><span>active users</span></div>
+            <div class="stat-tile"><b>${t.active24h || 0}</b><span>active in 24h</span></div>
+            <div class="stat-tile"><b>${t.aiRequests || 0}</b><span>AI requests today</span></div>
+            <div class="stat-tile"><b>${t.toolCalls || 0}</b><span>tool calls today</span></div>
+          `;
+        } catch {
+          document.getElementById('adminStats').innerHTML = '<div class="stat-tile"><b>--</b><span>portal unreachable</span></div>';
+        }
+      }
+
+      async function loadInquiries() {
+        const adminSecret = adminSecretValue();
+        try {
+          const r = await fetch('/api/portal/admin/inquiries', {
+            headers: authHeaders(adminSecret ? { 'x-admin-secret': adminSecret } : {}),
+          });
+          const j = await r.json();
+          const box = document.getElementById('inquiriesList');
+          if (!j.ok) { box.textContent = j.error || 'Unable to load inquiries'; return; }
+          const list = j.inquiries || [];
+          box.innerHTML = list.length
+            ? list.map((q) => `<div style="padding:8px 0;border-bottom:1px solid var(--border);">
+                <strong>${q.name || 'Unknown'}</strong> · ${q.email || 'no email'} · ${q.company || '—'}
+                <span class="mono" style="color:var(--subtle)">${new Date(q.at).toLocaleString()}</span>
+                <div style="color:var(--muted);">${q.notes || ''}</div></div>`).join('')
+            : 'No enterprise inquiries yet.';
+        } catch {}
+      }
+
+      async function loadUsers() {
+        const adminSecret = adminSecretValue();
+        void loadAnalytics();
+        void loadInquiries();
+        try {
+          const r = await fetch('/api/portal/admin/users', {
+            headers: authHeaders(adminSecret ? { 'x-admin-secret': adminSecret } : {}),
+          });
+          const j = await r.json();
+          const tb = document.getElementById('usersTbody');
+          if (!j.ok) { tb.innerHTML = `<tr><td colspan="5">${j.error || 'Unable to load users'}</td></tr>`; return; }
+          tb.innerHTML = (j.users || []).map((u) => `
+            <tr>
+              <td><strong>${u.displayName}</strong><br><span class="mono" style="color:var(--muted)">${u.id}</span></td>
+              <td><span class="pill">${u.plan}</span></td>
+              <td class="mono">${u.usage?.aiRequests || 0}/${u.limits?.dailyAiRequests || '∞'} AI · ${u.usage?.toolCalls || 0}/${u.limits?.dailyToolCalls || '∞'} Tools</td>
+              <td class="mono">${u.apiKey}</td>
+              <td>
+                <button class="btn" style="padding:4px 8px;font-size:11px;" onclick="setPlan('${u.id}','pro')">Pro</button>
+                <button class="btn" style="padding:4px 8px;font-size:11px;" onclick="setPlan('${u.id}','free')">Free</button>
+                <button class="btn" style="padding:4px 8px;font-size:11px;" onclick="rotateUserKey('${u.id}')">Rotate</button>
+              </td>
+            </tr>
+          `).join('');
+        } catch {
+          document.getElementById('usersTbody').innerHTML = '<tr><td colspan="5">Portal server unreachable.</td></tr>';
+        }
+      }
+      window.setPlan = async (id, plan) => {
+        const adminSecret = adminSecretValue();
+        await fetch('/api/portal/admin/users/' + encodeURIComponent(id), {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json', ...authHeaders(adminSecret ? { 'x-admin-secret': adminSecret } : {}) },
+          body: JSON.stringify({ plan }),
+        });
+        toast(`Updated ${id} to ${plan}`);
+        void loadUsers();
+      };
+      window.rotateUserKey = async (id) => {
+        const adminSecret = adminSecretValue();
+        const r = await fetch('/api/portal/admin/users/' + encodeURIComponent(id), {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json', ...authHeaders(adminSecret ? { 'x-admin-secret': adminSecret } : {}) },
+          body: JSON.stringify({ rotateKey: true }),
+        });
+        const j = await r.json();
+        if (!j.ok) return toast(j.error || 'Rotate failed', true);
+        toast(`New key for ${id}: ${j.user.apiKey}`);
+        void loadUsers();
+      };
+
+      document.getElementById('btnCreateUser').onclick = async () => {
+        const adminSecret = adminSecretValue();
+        try {
+          const j = await postJson('/api/portal/admin/users', {
+            userId: document.getElementById('newUserId').value.trim(),
+            displayName: document.getElementById('newUserName').value.trim(),
+            password: document.getElementById('newUserPass').value,
+            plan: document.getElementById('newUserPlan').value,
+          }, adminSecret ? { 'x-admin-secret': adminSecret } : {});
+          if (!j.ok) return toast(j.error || 'Failed to create user', true);
+          toast(`Created ${j.user.displayName} with key ${j.user.apiKey}`);
+          void loadUsers();
+        } catch {
+          toast('Portal server unreachable.', true);
+        }
+      };
+
+      document.getElementById('btnCopyKey').onclick = async () => {
+        const key = localStorage.getItem(PORTAL_KEY) || '';
+        if (!key) return toast('No API key in this session yet.', true);
+        try {
+          await navigator.clipboard.writeText(key);
+          toast('API key copied to clipboard.');
+        } catch {
+          toast(key);
+        }
+      };
+      document.getElementById('btnRotateKey').onclick = async () => {
+        try {
+          const j = await postJson('/api/portal/rotate-key', {});
+          if (!j.ok) return toast(j.error || 'Rotate failed', true);
+          localStorage.setItem(PORTAL_KEY, j.user.apiKey);
+          showSession({ user: j.user, apiKey: j.user.apiKey });
+          toast('API key rotated. Update any local client using the old key.');
+        } catch {
+          toast('Portal server unreachable.', true);
+        }
+      };
+      document.getElementById('btnSignOut').onclick = () => {
+        localStorage.removeItem(PORTAL_TOKEN);
+        localStorage.removeItem(PORTAL_KEY);
+        localStorage.removeItem('aegis_user');
+        document.getElementById('sessionCard').style.display = 'none';
+        toast('Signed out of the cloud portal.');
+      };
+
+      (async function restorePortalSession() {
+        const params = new URLSearchParams(window.location.search);
+        const token = params.get('token');
+        if (token) {
+          localStorage.setItem(PORTAL_TOKEN, token);
+          params.delete('token');
+          const clean = `${window.location.pathname}${params.toString() ? `?${params}` : ''}`;
+          history.replaceState({}, '', clean);
+        }
+        const stored = localStorage.getItem(PORTAL_TOKEN);
+        if (stored) {
+          try {
+            const r = await fetch('/api/portal/me', { headers: authHeaders() });
+            const j = await r.json();
+            if (j.ok) showSession({ user: j.user, apiKey: j.user.apiKey });
+          } catch {}
+        }
+        if (location.pathname.replace(/\/+$/, '') === '/portal' || location.pathname.startsWith('/portal') || location.pathname.startsWith('/admin')) {
+          document.querySelector('.tab[data-ptab="auth"]').click();
+          setTimeout(() => document.getElementById('portal').scrollIntoView({ behavior: 'smooth' }), 120);
+        }
+      })();
+
+
+      document.getElementById('btnSaveOnlineKeys').onclick = async () => {
+        const adminSecret = adminSecretValue();
+        const keys = {};
+        if (document.getElementById('keyGroq').value.trim()) keys.GROQ_API_KEY = document.getElementById('keyGroq').value.trim();
+        if (document.getElementById('keyOpenRouter').value.trim()) keys.OPENROUTER_API_KEY = document.getElementById('keyOpenRouter').value.trim();
+        if (document.getElementById('keyNvidia').value.trim()) keys.NVIDIA_NIM_API_KEY = document.getElementById('keyNvidia').value.trim();
+        if (document.getElementById('keyGemini').value.trim()) keys.GEMINI_API_KEY = document.getElementById('keyGemini').value.trim();
+        if (document.getElementById('keyComposio').value.trim()) keys.COMPOSIO_API_KEY = document.getElementById('keyComposio').value.trim();
+        try {
+          const j = await postJson('/api/portal/admin/keys', { keys }, adminSecret ? { 'x-admin-secret': adminSecret } : {});
+          if (!j.ok) return toast(j.error || 'Failed to save keys', true);
+          toast(`Saved online keys (${Object.keys(j.configured || {}).join(', ') || 'none'})`);
+        } catch {
+          toast('Portal server unreachable.', true);
+        }
+      };
+
+      document.getElementById('btnSubmitEnterprise').onclick = async () => {
+        try {
+          const j = await postJson('/api/portal/enterprise-inquiry', {
+            name: document.getElementById('entName').value.trim(),
+            email: document.getElementById('entEmail').value.trim(),
+            company: document.getElementById('entCompany').value.trim(),
+            notes: document.getElementById('entNotes').value.trim(),
+          });
+          if (!j.ok) return toast(j.error || 'Submission failed', true);
+          toast('Enterprise request logged! Our team will reach out shortly.');
+        } catch {
+          toast('Portal server unreachable.', true);
+        }
+      };
+    </script>
+  </body>
+</html>

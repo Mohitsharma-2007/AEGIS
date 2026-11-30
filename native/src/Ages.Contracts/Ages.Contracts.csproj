@@ -1,0 +1,6 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <AssemblyName>Ages.Contracts</AssemblyName>
+    <RootNamespace>Ages.Contracts</RootNamespace>
+  </PropertyGroup>
+</Project>

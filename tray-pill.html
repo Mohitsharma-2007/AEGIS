@@ -1,0 +1,118 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Ages Tray Flyout</title>
+    <style>
+      * { box-sizing: border-box; margin: 0; padding: 0; }
+      html, body {
+        width: 100%;
+        height: 100%;
+        background: transparent;
+        overflow: hidden;
+        font-family: "Segoe UI Variable", "Segoe UI", system-ui, sans-serif;
+        color: #f6f3ef;
+        user-select: none;
+      }
+      .wrap {
+        width: 100%;
+        height: 100%;
+        display: flex;
+        align-items: flex-end;
+        justify-content: flex-end;
+        padding: 10px;
+      }
+      .card {
+        width: 318px;
+        border-radius: 22px;
+        background: rgba(12, 13, 18, 0.97);
+        border: 1px solid rgba(255, 255, 255, 0.14);
+        padding: 13px;
+        display: flex;
+        flex-direction: column;
+        gap: 10px;
+        animation: pop 0.18s cubic-bezier(0.22, 1, 0.36, 1);
+      }
+      @keyframes pop {
+        from { opacity: 0; transform: translateY(10px) scale(0.96); }
+        to { opacity: 1; transform: none; }
+      }
+      .head {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+      }
+      .title { font-size: 13px; font-weight: 650; display: flex; align-items: center; gap: 6px; }
+      .dot { width: 7px; height: 7px; border-radius: 50%; background: #4ade80; box-shadow: 0 0 8px #4ade80; }
+      .sub { font-size: 11px; color: #9898a1; margin-top: 1px; }
+      .talk {
+        width: 100%;
+        height: 36px;
+        border: 0;
+        border-radius: 12px;
+        background: #d96b52;
+        color: #fff;
+        font: 600 12px inherit;
+        cursor: pointer;
+        transition: filter 0.15s, transform 0.15s;
+      }
+      .talk:hover { filter: brightness(1.1); }
+      .talk:active { transform: scale(0.98); }
+      .grid {
+        display: grid;
+        grid-template-columns: repeat(2, 1fr);
+        gap: 6px;
+      }
+      .btn {
+        height: 36px;
+        border: 1px solid rgba(255, 255, 255, 0.09);
+        border-radius: 11px;
+        background: rgba(255, 255, 255, 0.06);
+        color: #ededef;
+        font: 600 11px inherit;
+        cursor: pointer;
+        transition: background 0.14s;
+      }
+      .btn:hover { background: rgba(255, 255, 255, 0.14); }
+      .btn.full { grid-column: 1 / -1; color: #f87171; border-color: rgba(248, 113, 113, 0.25); }
+    </style>
+  </head>
+  <body>
+    <div class="wrap">
+      <div class="card">
+        <div class="head">
+          <svg viewBox="-128 -128 256 256" width="34" height="34">
+            <path d="M0,-78 C34,-74 58,-46 66,8 C72,54 56,86 0,90 C-56,86 -72,54 -66,8 C-58,-46 -34,-74 0,-78 Z" fill="#BA5B45" />
+            <ellipse cx="-24" cy="-15" rx="8.5" ry="11" fill="#FBF8F4" />
+            <ellipse cx="24" cy="-15" rx="8.5" ry="11" fill="#FBF8F4" />
+            <path d="M-10,12 Q0,22 10,12" fill="none" stroke="#FBF8F4" stroke-width="5.5" stroke-linecap="round" />
+          </svg>
+          <div>
+            <div class="title">Ages <span class="dot"></span></div>
+            <div class="sub" id="wake-sub">Say “Hey Ages, open Spotify”</div>
+          </div>
+        </div>
+        <button class="talk" id="btn-wake">Activate “Hey Ages” Listener</button>
+        <div class="grid">
+          <button class="btn" id="btn-open">Open App</button>
+          <button class="btn" id="btn-notch">Turn Off / On Notch</button>
+          <button class="btn" id="btn-overlay">Aegis Drawing</button>
+          <button class="btn" id="btn-settings">Notch Settings</button>
+          <button class="btn full" id="btn-quit">Close App Entirely</button>
+        </div>
+      </div>
+    </div>
+    <script>
+      const api = window.agesDesktop;
+      document.getElementById('btn-wake').onclick = () => api?.trayCommand?.('wake');
+      document.getElementById('btn-open').onclick = () => api?.trayCommand?.('open');
+      document.getElementById('btn-notch').onclick = () => api?.trayCommand?.('notch');
+      document.getElementById('btn-overlay').onclick = () => api?.trayCommand?.('overlay');
+      document.getElementById('btn-settings').onclick = () => api?.trayCommand?.('settings');
+      document.getElementById('btn-quit').onclick = () => api?.trayCommand?.('quit');
+      window.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape') api?.trayCommand?.('close');
+      });
+    </script>
+  </body>
+</html>

@@ -1,0 +1,573 @@
+@import "tailwindcss";
+
+@font-face {
+  font-family: "Geist";
+  src: url("/assets/fonts/geist.woff2") format("woff2");
+  font-weight: 100 900;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Geist Mono";
+  src: url("/assets/fonts/geist-mono.woff2") format("woff2");
+  font-weight: 100 900;
+  font-style: normal;
+  font-display: swap;
+}
+
+:root,
+:root[data-theme="obsidian"] {
+  --ages-chrome: #0c0c0e;
+  --ages-rail: #0e0e11;
+  --ages-canvas: #0c0c0e;
+  --ages-surface: #141418;
+  --ages-raised: #19191f;
+  --ages-hover: #19191f;
+  --ages-hairline: rgba(255, 255, 255, 0.07);
+  --ages-hairline-strong: rgba(255, 255, 255, 0.14);
+  --ages-ink: #f4f4f6;
+  --ages-secondary: #9898a1;
+  --ages-muted: #64646d;
+  --ages-accent: #d96b52;
+  --ages-accent-hover: #e27962;
+  --ages-accent-tint: rgba(217, 107, 82, 0.16);
+  --ages-canvas-grid: none;
+}
+
+:root[data-theme="looseleaf"] {
+  --ages-chrome: #161310;
+  --ages-rail: #1b1713;
+  --ages-canvas: #211d18;
+  --ages-surface: #2a251f;
+  --ages-raised: #332d25;
+  --ages-hover: #3b342b;
+  --ages-hairline: rgba(246, 232, 200, 0.1);
+  --ages-hairline-strong: rgba(246, 232, 200, 0.18);
+  --ages-ink: #f6f1e7;
+  --ages-secondary: #c5baa8;
+  --ages-muted: #8f8372;
+  --ages-accent: #e5c97a;
+  --ages-accent-hover: #f0d78e;
+  --ages-accent-tint: rgba(229, 201, 122, 0.18);
+  --ages-canvas-grid: radial-gradient(rgba(229, 201, 122, 0.08) 1px, transparent 1px);
+}
+
+:root[data-theme="blueprint"] {
+  --ages-chrome: #060d19;
+  --ages-rail: #091324;
+  --ages-canvas: #0b1629;
+  --ages-surface: #112038;
+  --ages-raised: #172b4a;
+  --ages-hover: #1d355a;
+  --ages-hairline: rgba(56, 189, 248, 0.14);
+  --ages-hairline-strong: rgba(56, 189, 248, 0.26);
+  --ages-ink: #eaf4ff;
+  --ages-secondary: #93b4d8;
+  --ages-muted: #5c7da3;
+  --ages-accent: #38bdf8;
+  --ages-accent-hover: #60cdfc;
+  --ages-accent-tint: rgba(56, 189, 248, 0.18);
+  --ages-canvas-grid: linear-gradient(to right, rgba(56, 189, 248, 0.06) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(56, 189, 248, 0.06) 1px, transparent 1px);
+}
+
+:root[data-theme="studio"] {
+  --ages-chrome: #07100d;
+  --ages-rail: #0b1713;
+  --ages-canvas: #0e1d18;
+  --ages-surface: #142720;
+  --ages-raised: #1b332a;
+  --ages-hover: #213e33;
+  --ages-hairline: rgba(52, 211, 153, 0.12);
+  --ages-hairline-strong: rgba(52, 211, 153, 0.24);
+  --ages-ink: #ebfaf3;
+  --ages-secondary: #98c7b5;
+  --ages-muted: #5d8c7a;
+  --ages-accent: #34d399;
+  --ages-accent-hover: #52e0ac;
+  --ages-accent-tint: rgba(52, 211, 153, 0.18);
+  --ages-canvas-grid: none;
+}
+
+:root[data-theme="light"] {
+  --ages-chrome: #eeebe5;
+  --ages-rail: #f3f0ea;
+  --ages-canvas: #faf8f4;
+  --ages-surface: #ffffff;
+  --ages-raised: #f0ece4;
+  --ages-hover: #e7e2d9;
+  --ages-hairline: rgba(24, 24, 27, 0.1);
+  --ages-hairline-strong: rgba(24, 24, 27, 0.18);
+  --ages-ink: #18181b;
+  --ages-secondary: #4a4a52;
+  --ages-muted: #71717a;
+  --ages-accent: #c8563c;
+  --ages-accent-hover: #b24830;
+  --ages-accent-tint: rgba(200, 86, 60, 0.14);
+  --ages-canvas-grid: none;
+}
+
+/* Live Theme Token Remapping for Workspace, Settings, Workbench & Notch */
+:root[data-theme]:not([data-theme="obsidian"]) .bg-\[\#0a0a0c\] {
+  background-color: var(--ages-chrome) !important;
+}
+
+:root[data-theme]:not([data-theme="obsidian"]) .bg-\[\#121215\] {
+  background-color: var(--ages-canvas) !important;
+  background-image: var(--ages-canvas-grid);
+  background-size: 24px 24px;
+}
+
+:root[data-theme]:not([data-theme="obsidian"]) .bg-\[\#111218\]\/95,
+:root[data-theme]:not([data-theme="obsidian"]) .bg-\[\#131317\],
+:root[data-theme]:not([data-theme="obsidian"]) .bg-\[\#141419\],
+:root[data-theme]:not([data-theme="obsidian"]) .bg-\[\#15151a\],
+:root[data-theme]:not([data-theme="obsidian"]) .bg-\[\#16161b\],
+:root[data-theme]:not([data-theme="obsidian"]) .bg-\[\#17171b\] {
+  background-color: var(--ages-surface) !important;
+}
+
+:root[data-theme]:not([data-theme="obsidian"]) .bg-\[\#191920\],
+:root[data-theme]:not([data-theme="obsidian"]) .bg-\[\#1b1b20\],
+:root[data-theme]:not([data-theme="obsidian"]) .bg-\[\#1e1e23\] {
+  background-color: var(--ages-raised) !important;
+}
+
+:root[data-theme]:not([data-theme="obsidian"]) .bg-\[\#d96b52\] {
+  background-color: var(--ages-accent) !important;
+}
+
+:root[data-theme]:not([data-theme="obsidian"]) .bg-\[\#d96b52\]\/20,
+:root[data-theme]:not([data-theme="obsidian"]) .bg-\[\#d96b52\]\/25 {
+  background-color: var(--ages-accent-tint) !important;
+}
+
+:root[data-theme]:not([data-theme="obsidian"]) .text-\[\#d96b52\] {
+  color: var(--ages-accent) !important;
+}
+
+:root[data-theme]:not([data-theme="obsidian"]) .border-\[\#d96b52\],
+:root[data-theme]:not([data-theme="obsidian"]) .border-\[\#d96b52\]\/60,
+:root[data-theme]:not([data-theme="obsidian"]) .border-\[\#d96b52\]\/40,
+:root[data-theme]:not([data-theme="obsidian"]) .border-\[\#d96b52\]\/35 {
+  border-color: var(--ages-accent) !important;
+}
+
+:root[data-theme]:not([data-theme="obsidian"]) .text-\[\#ededef\],
+:root[data-theme]:not([data-theme="obsidian"]) .text-\[\#F6F3EF\] {
+  color: var(--ages-ink) !important;
+}
+
+:root[data-theme]:not([data-theme="obsidian"]) .text-\[\#d6d6dc\],
+:root[data-theme]:not([data-theme="obsidian"]) .text-\[\#d4d4dc\],
+:root[data-theme]:not([data-theme="obsidian"]) .text-\[\#c4c4ce\],
+:root[data-theme]:not([data-theme="obsidian"]) .text-\[\#b4b4be\],
+:root[data-theme]:not([data-theme="obsidian"]) .text-\[\#9898a1\],
+:root[data-theme]:not([data-theme="obsidian"]) .text-\[\#8c8c96\] {
+  color: var(--ages-secondary) !important;
+}
+
+:root[data-theme]:not([data-theme="obsidian"]) .text-\[\#7c7c85\],
+:root[data-theme]:not([data-theme="obsidian"]) .text-\[\#64646d\],
+:root[data-theme]:not([data-theme="obsidian"]) .text-\[\#52525b\] {
+  color: var(--ages-muted) !important;
+}
+
+:root[data-theme="light"] .border-white\/\[0\.06\],
+:root[data-theme="light"] .border-white\/\[0\.065\],
+:root[data-theme="light"] .border-white\/\[0\.07\],
+:root[data-theme="light"] .border-white\/\[0\.075\],
+:root[data-theme="light"] .border-white\/\[0\.08\],
+:root[data-theme="light"] .border-white\/\[0\.09\],
+:root[data-theme="light"] .border-white\/\[0\.1\] {
+  border-color: var(--ages-hairline-strong) !important;
+}
+
+:root[data-theme="light"] .bg-white\/\[0\.03\],
+:root[data-theme="light"] .bg-white\/\[0\.04\],
+:root[data-theme="light"] .bg-white\/\[0\.05\],
+:root[data-theme="light"] .bg-white\/\[0\.06\],
+:root[data-theme="light"] .bg-white\/\[0\.07\],
+:root[data-theme="light"] .bg-white\/\[0\.08\],
+:root[data-theme="light"] .bg-white\/\[0\.09\] {
+  background-color: rgba(24, 24, 27, 0.06) !important;
+}
+
+:root[data-theme="light"] .hover\:bg-white\/\[0\.05\]:hover,
+:root[data-theme="light"] .hover\:bg-white\/\[0\.07\]:hover,
+:root[data-theme="light"] .hover\:bg-white\/\[0\.11\]:hover {
+  background-color: rgba(24, 24, 27, 0.1) !important;
+}
+
+:root[data-theme="light"] .divide-white\/\[0\.06\] > :not(:last-child) {
+  border-color: var(--ages-hairline) !important;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  padding: 0;
+  font-family: "Geist", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  font-feature-settings: "cv01", "ss03", "calt", "kern";
+  background-color: var(--ages-chrome);
+  color: var(--ages-ink);
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+
+.font-mono {
+  font-family: "Geist Mono", "JetBrains Mono", "Cascadia Code", ui-monospace, monospace;
+  font-variant-numeric: tabular-nums;
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+.electron-drag {
+  -webkit-app-region: drag;
+}
+
+.electron-no-drag {
+  -webkit-app-region: no-drag;
+}
+
+.ages-overlay-glass {
+  background-color: rgba(15, 15, 19, 0.92);
+  backdrop-filter: blur(20px);
+  border: 1px solid rgba(255, 255, 255, 0.09);
+}
+
+/* Native hairline scrollbar */
+::-webkit-scrollbar {
+  width: 5px;
+  height: 5px;
+}
+
+/* HeyClicky-style Widget Voice & Mascot Animations */
+@keyframes agesMascotFloat {
+  0%, 100% { transform: translateY(0px) scale(1); }
+  50% { transform: translateY(-2px) scale(1.02); }
+}
+
+@keyframes agesMascotWake {
+  0% { transform: scale(0.82) rotate(-8deg); }
+  45% { transform: scale(1.22) rotate(6deg); }
+  75% { transform: scale(0.95) rotate(-3deg); }
+  100% { transform: scale(1) rotate(0deg); }
+}
+
+@keyframes agesMascotListen {
+  0%, 100% { transform: scale(1) translateY(0); filter: drop-shadow(0 0 6px rgba(56, 189, 248, 0.7)); }
+  50% { transform: scale(1.08) translateY(-1.5px); filter: drop-shadow(0 0 12px rgba(56, 189, 248, 0.95)); }
+}
+
+@keyframes agesMascotSpeak {
+  0%, 100% { transform: scale(1, 1); filter: drop-shadow(0 0 5px rgba(217, 107, 82, 0.65)); }
+  35% { transform: scale(1.07, 0.94); filter: drop-shadow(0 0 11px rgba(217, 107, 82, 0.95)); }
+  70% { transform: scale(0.96, 1.06); }
+}
+
+@keyframes agesEqBar {
+  0%, 100% { transform: scaleY(0.32); }
+  50% { transform: scaleY(1); }
+}
+
+@keyframes agesVoiceRing {
+  0% { transform: scale(0.88); opacity: 0.78; }
+  100% { transform: scale(1.75); opacity: 0; }
+}
+
+@keyframes agesMeetingThinkSway {
+  0% { transform: translateX(0px) rotate(0deg); }
+  25% { transform: translateX(-7px) rotate(-4deg); }
+  75% { transform: translateX(7px) rotate(4deg); }
+  100% { transform: translateX(0px) rotate(0deg); }
+}
+
+@keyframes agesMeetingAura {
+  0%, 100% { transform: scale(0.96); opacity: 0.45; }
+  50% { transform: scale(1.07); opacity: 0.85; }
+}
+
+@keyframes agesMeetingHearLean {
+  0%, 100% { transform: rotate(-2deg) scale(1.03); }
+  50% { transform: rotate(2deg) scale(1.05); }
+}
+
+@keyframes agesSketchLoop {
+  0% { stroke-dashoffset: 180; opacity: 0.7; }
+  50% { stroke-dashoffset: 0; opacity: 1; }
+  100% { stroke-dashoffset: -180; opacity: 0.75; }
+}
+
+@font-face {
+  font-family: "Barlow";
+  src: url("/assets/fonts/ClickyDraw-Barlow-Regular.ttf") format("truetype");
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Barlow";
+  src: url("/assets/fonts/ClickyDraw-Barlow-Medium.ttf") format("truetype");
+  font-weight: 500;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Barlow";
+  src: url("/assets/fonts/ClickyDraw-Barlow-SemiBold.ttf") format("truetype");
+  font-weight: 600 700;
+  font-style: normal;
+  font-display: swap;
+}
+
+/* Typography Hierarchy & Surface Micro-Polish */
+h1, h2, h3, .font-display {
+  font-family: "Barlow", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  letter-spacing: -0.02em;
+}
+
+button, input, select, textarea {
+  font-family: inherit;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background: rgba(255, 255, 255, 0.11);
+  border-radius: 999px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(217, 107, 82, 0.45);
+}
+
+/* Mobilized Haptic Micro-Recoil Animations */
+@keyframes agesHapticTap {
+  0% { transform: scale(1); }
+  40% { transform: scale(0.95); }
+  100% { transform: scale(1); }
+}
+
+@keyframes agesHapticPop {
+  0% { transform: scale(0.94); }
+  55% { transform: scale(1.05); }
+  100% { transform: scale(1); }
+}
+
+@keyframes agesHapticShake {
+  0%, 100% { transform: translateX(0); }
+  25% { transform: translateX(-3px); }
+  75% { transform: translateX(3px); }
+}
+
+.ages-mascot-idle { animation: agesMascotFloat 3.4s ease-in-out infinite; }
+.ages-mascot-wake { animation: agesMascotWake 0.52s cubic-bezier(0.22, 1, 0.36, 1); }
+.ages-mascot-listening { animation: agesMascotListen 1.1s ease-in-out infinite; }
+.ages-mascot-speaking { animation: agesMascotSpeak 0.42s ease-in-out infinite; }
+.ages-eq-bar { transform-origin: bottom; animation: agesEqBar 0.55s ease-in-out infinite; }
+.ages-voice-ring { animation: agesVoiceRing 1.15s cubic-bezier(0.16, 1, 0.3, 1) infinite; }
+.ages-meeting-thinking { animation: agesMeetingThinkSway 2.2s ease-in-out infinite; }
+.ages-meeting-aura { animation: agesMeetingAura 2.8s ease-in-out infinite; }
+.ages-meeting-hearing { animation: agesMeetingHearLean 1.8s ease-in-out infinite; }
+.ages-sketch-squiggle { stroke-dasharray: 180; animation: agesSketchLoop 2.1s ease-in-out infinite; }
+.ages-haptic-tap { animation: agesHapticTap 0.16s cubic-bezier(0.22, 1, 0.36, 1); }
+.ages-haptic-pop { animation: agesHapticPop 0.24s cubic-bezier(0.22, 1, 0.36, 1); }
+.ages-haptic-shake { animation: agesHapticShake 0.22s ease-in-out; }
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background: rgba(255, 255, 255, 0.1);
+  border-radius: 999px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(255, 255, 255, 0.22);
+}
+
+/* ============================================================================
+   Aegis Science — bind the scientific workbench to the active Ages theme.
+
+   The studio, the embedded settings panels and the molecular viewport were
+   authored against a fixed near-black palette (cool greys + coral). Those
+   hardcoded utilities ignored the app theme, so the surface kept a "darkish
+   bluish" cast and never moved with Settings → Workspace Theme.
+
+   These rules retarget every one of those utilities onto the --ages-* tokens,
+   scoped to the .aegis-science subtree, so the whole scientific surface follows
+   obsidian / looseleaf / blueprint / studio / light exactly like the rest of
+   the application shell.
+   ============================================================================ */
+.aegis-science {
+  --sci-fill-1: rgba(255, 255, 255, 0.05);
+  --sci-fill-2: rgba(255, 255, 255, 0.1);
+  --sci-accent-soft: color-mix(in srgb, var(--ages-accent) 42%, transparent);
+  color: var(--ages-ink);
+}
+
+:root[data-theme="light"] .aegis-science {
+  --sci-fill-1: rgba(24, 24, 27, 0.06);
+  --sci-fill-2: rgba(24, 24, 27, 0.12);
+}
+
+/* --- Surfaces: root canvas, rails, cards, raised hovers, code --------------- */
+.aegis-science .bg-\[\#0e0e11\] {
+  background-color: var(--ages-canvas) !important;
+}
+.aegis-science .bg-\[\#111115\],
+.aegis-science .bg-\[\#111115\]\/70 {
+  background-color: var(--ages-rail) !important;
+}
+.aegis-science .bg-\[\#131317\],
+.aegis-science .bg-\[\#141418\],
+.aegis-science .bg-\[\#15151a\] {
+  background-color: var(--ages-surface) !important;
+}
+.aegis-science .bg-\[\#0d0d10\] {
+  background-color: var(--ages-rail) !important;
+}
+.aegis-science .bg-\[\#0b0b0e\] {
+  background-color: var(--ages-chrome) !important;
+}
+.aegis-science .bg-\[\#1a1a22\] {
+  background-color: var(--ages-raised) !important;
+}
+.aegis-science .hover\:bg-\[\#191920\]:hover,
+.aegis-science .hover\:bg-\[\#1a1a20\]:hover {
+  background-color: var(--ages-raised) !important;
+}
+
+/* --- Accent ---------------------------------------------------------------- */
+.aegis-science .bg-\[\#d96b52\] {
+  background-color: var(--ages-accent) !important;
+}
+.aegis-science .hover\:bg-\[\#e47c64\]:hover {
+  background-color: var(--ages-accent-hover) !important;
+}
+.aegis-science .bg-\[\#d96b52\]\/15,
+.aegis-science .bg-\[\#d96b52\]\/20,
+.aegis-science .bg-\[\#d96b52\]\/25,
+.aegis-science .hover\:bg-\[\#d96b52\]\/25:hover {
+  background-color: var(--ages-accent-tint) !important;
+}
+
+/* --- Translucent white fills (flip to ink on the light theme) --------------- */
+.aegis-science .bg-white\/\[0\.05\],
+.aegis-science .bg-white\/\[0\.06\],
+.aegis-science .bg-white\/\[0\.08\],
+.aegis-science .hover\:bg-white\/\[0\.03\]:hover,
+.aegis-science .hover\:bg-white\/\[0\.04\]:hover,
+.aegis-science .hover\:bg-white\/\[0\.05\]:hover,
+.aegis-science .hover\:bg-white\/\[0\.06\]:hover {
+  background-color: var(--sci-fill-1) !important;
+}
+.aegis-science .bg-white\/\[0\.09\],
+.aegis-science .bg-white\/\[0\.1\],
+.aegis-science .hover\:bg-white\/\[0\.08\]:hover,
+.aegis-science .hover\:bg-white\/\[0\.1\]:hover,
+.aegis-science .hover\:bg-white\/\[0\.11\]:hover,
+.aegis-science .hover\:bg-white\/\[0\.14\]:hover {
+  background-color: var(--sci-fill-2) !important;
+}
+
+/* --- Hairlines ------------------------------------------------------------- */
+.aegis-science .border-white\/\[0\.05\],
+.aegis-science .border-white\/\[0\.06\],
+.aegis-science .border-white\/\[0\.07\],
+.aegis-science .border-white\/\[0\.075\],
+.aegis-science .border-white\/\[0\.08\] {
+  border-color: var(--ages-hairline) !important;
+}
+.aegis-science .border-white\/\[0\.09\],
+.aegis-science .border-white\/\[0\.1\] {
+  border-color: var(--ages-hairline-strong) !important;
+}
+.aegis-science .divide-white\/\[0\.05\] > :not(:last-child),
+.aegis-science .divide-white\/\[0\.06\] > :not(:last-child) {
+  border-color: var(--ages-hairline) !important;
+}
+.aegis-science .border-\[\#d96b52\]\/30,
+.aegis-science .border-\[\#d96b52\]\/35,
+.aegis-science .hover\:border-\[\#d96b52\]\/40:hover,
+.aegis-science .hover\:border-\[\#d96b52\]\/45:hover {
+  border-color: var(--sci-accent-soft) !important;
+}
+.aegis-science .border-\[\#d96b52\]\/50,
+.aegis-science .focus\:border-\[\#d96b52\]\/40:focus,
+.aegis-science .focus\:border-\[\#d96b52\]\/50:focus,
+.aegis-science .focus-within\:border-\[\#d96b52\]\/60:focus-within {
+  border-color: var(--ages-accent) !important;
+}
+
+/* --- Text ------------------------------------------------------------------ */
+.aegis-science .text-\[\#ededef\],
+.aegis-science .hover\:text-\[\#ededef\]:hover {
+  color: var(--ages-ink) !important;
+}
+.aegis-science .text-\[\#c4c4ce\],
+.aegis-science .text-\[\#d4d4dc\],
+.aegis-science .text-\[\#9898a1\],
+.aegis-science .text-\[\#8c8c96\] {
+  color: var(--ages-secondary) !important;
+}
+.aegis-science .text-\[\#7c7c85\],
+.aegis-science .text-\[\#64646d\],
+.aegis-science .text-\[\#5f5f68\],
+.aegis-science .text-\[\#4a4a52\] {
+  color: var(--ages-muted) !important;
+}
+.aegis-science .text-\[\#d96b52\],
+.aegis-science .text-\[\#f09b87\],
+.aegis-science .text-\[\#e88973\] {
+  color: var(--ages-accent) !important;
+}
+.aegis-science .accent-\[\#d96b52\] {
+  accent-color: var(--ages-accent) !important;
+}
+.aegis-science .placeholder-\[\#64646d\]::placeholder,
+.aegis-science .placeholder\:text-\[\#5f5f68\]::placeholder {
+  color: var(--ages-muted) !important;
+}
+
+/* --- Inline SVG marks (logo fill, context gauge) --------------------------- */
+.aegis-science [fill="#d96b52"] {
+  fill: var(--ages-accent);
+}
+.aegis-science [stroke="#d96b52"] {
+  stroke: var(--ages-accent);
+}
+.aegis-science [stroke="#1a1a22"] {
+  stroke: var(--ages-raised);
+}
+
+/* --- Shared form control (settings panels) -------------------------------- */
+.aegis-science .field-input {
+  width: 100%;
+  padding: 0.375rem 0.625rem;
+  border-radius: 0.5rem;
+  background-color: var(--ages-rail);
+  border: 1px solid var(--ages-hairline);
+  color: var(--ages-ink);
+  font-size: 0.75rem;
+}
+.aegis-science .field-input::placeholder {
+  color: var(--ages-muted);
+}
+.aegis-science .field-input:focus {
+  outline: none;
+  border-color: color-mix(in srgb, var(--ages-accent) 45%, transparent);
+}
