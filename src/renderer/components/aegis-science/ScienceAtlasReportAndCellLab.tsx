@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { requestJsonGuarded } from './unavailableFeatures.js';
 import { Activity, Download, FlaskConical, Loader2, Pause, Play, RotateCcw, Cpu } from 'lucide-react';
 
 export interface DiseaseProfile {
@@ -72,6 +73,7 @@ export const ScienceAtlasReportAndCellLab: React.FC<Props> = ({
   // Disease -> Protein -> Cell Lab state
   const [diseaseInput, setDiseaseInput] = useState('Non-Small Cell Lung Cancer EGFR');
   const [simLoading, setSimLoading] = useState(false);
+  const [simError, setSimError] = useState('');
   const [profile, setProfile] = useState<DiseaseProfile | null>(null);
   const [drugDose, setDrugDose] = useState(65);
   const [immuneBoost, setImmuneBoost] = useState(55);
@@ -103,16 +105,22 @@ export const ScienceAtlasReportAndCellLab: React.FC<Props> = ({
     if (!q) return;
     if (queryOverride) setDiseaseInput(queryOverride);
     setSimLoading(true);
+    setSimError('');
     try {
-      const res = await fetch('/api/science/disease/simulate', {
+      const out = await requestJsonGuarded('/api/science/disease/simulate', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ disease: q }),
-      }).then((r) => r.json() as Promise<{ ok?: boolean; profile?: DiseaseProfile }>);
-      if (res.ok && res.profile) {
-        setProfile(res.profile);
-        setDrugDose(Math.round(res.profile.cellLab.drugEfficacy * 100));
-        setImmuneBoost(Math.round(res.profile.cellLab.immuneKillRate * 100));
+      });
+      if (!out.ok) {
+        setSimError(out.reason);
+        return;
+      }
+      const data = out.data as { ok?: boolean; profile?: DiseaseProfile };
+      if (data.ok && data.profile) {
+        setProfile(data.profile);
+        setDrugDose(Math.round(data.profile.cellLab.drugEfficacy * 100));
+        setImmuneBoost(Math.round(data.profile.cellLab.immuneKillRate * 100));
         resetCellSimulation();
       }
     } finally {
@@ -460,6 +468,12 @@ export const ScienceAtlasReportAndCellLab: React.FC<Props> = ({
                 <span>Simulate</span>
               </button>
             </form>
+
+            {simError && (
+              <div className="rounded-lg bg-amber-500/10 border border-amber-500/30 px-2.5 py-2 text-[10.5px] text-amber-200 leading-snug">
+                {simError}
+              </div>
+            )}
 
             <div className="flex flex-wrap gap-1">
               {['Lung Cancer EGFR', 'KRAS G12C', 'Sickle Cell', "Alzheimer's", 'TP53 Breast'].map((d) => (

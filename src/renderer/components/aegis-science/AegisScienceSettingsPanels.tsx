@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { requestJsonGuarded } from './unavailableFeatures.js';
 import {
   Check,
   ChevronRight,
@@ -362,12 +363,22 @@ export const AegisScienceSettingsPanels: React.FC<AegisScienceSettingsPanelsProp
 
   const handleRegisterMCP = async (ids: string[] | null) => {
     setBusy('mcp');
-    const data = await sendJson<{ registered?: Array<{ ok?: boolean; error?: string }>; count?: number; total?: number }>(
-      '/api/science/source/mcp/register',
-      'POST',
-      ids ? { ids } : { all: true },
-    );
+    const out = await requestJsonGuarded('/api/science/source/mcp/register', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(ids ? { ids } : { all: true }),
+    });
     await loadCore();
+    if (!out.ok) {
+      flash(out.reason);
+      setBusy(null);
+      return;
+    }
+    const data = out.data as {
+      registered?: Array<{ ok?: boolean; error?: string }>;
+      count?: number;
+      total?: number;
+    };
     if (data?.registered) {
       const ok = data.registered.filter((r) => r.ok).length;
       flash(`Connected ${ok}/${data.registered.length} MCP server${data.registered.length === 1 ? '' : 's'} to the engine.`);
@@ -379,9 +390,11 @@ export const AegisScienceSettingsPanels: React.FC<AegisScienceSettingsPanelsProp
 
   const handleUnregisterMCP = async (id: string) => {
     setBusy('mcp');
-    await sendJson(`/api/science/source/mcp/register/${encodeURIComponent(id)}`, 'DELETE');
+    const out = await requestJsonGuarded(`/api/science/source/mcp/register/${encodeURIComponent(id)}`, {
+      method: 'DELETE',
+    });
     await loadCore();
-    flash(`Disconnected ${id}.`);
+    flash(out.ok ? `Disconnected ${id}.` : out.reason);
     setBusy(null);
   };
 

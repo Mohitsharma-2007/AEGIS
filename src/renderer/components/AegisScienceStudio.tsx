@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { requestJsonGuarded } from './aegis-science/unavailableFeatures.js';
 import {
   Activity,
   ArrowLeft,
@@ -313,6 +314,7 @@ export const AegisScienceStudio: React.FC<AegisScienceStudioProps> = ({
   const [bioTools, setBioTools] = useState<Array<{ id: string; name: string; category: string; description: string; homepage: string; topics: string[] }>>([]);
   const [bioToolsQuery, setBioToolsQuery] = useState('');
   const [bioToolsLoading, setBioToolsLoading] = useState(false);
+  const [bioToolsNote, setBioToolsNote] = useState('');
   const [bionemoAdapters, setBionemoAdapters] = useState<BioNeMoAdapterMeta[]>([]);
   const [selectedBioAdapter, setSelectedBioAdapter] = useState('boltz2');
   const [bionemoOutput, setBionemoOutput] = useState('');
@@ -482,12 +484,19 @@ export const AegisScienceStudio: React.FC<AegisScienceStudioProps> = ({
   const searchBioTools = useCallback(async (q = '') => {
     setBioToolsLoading(true);
     try {
-      const res = await fetch('/api/science/biotools/search', {
+      const out = await requestJsonGuarded('/api/science/biotools/search', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ query: q, limit: 8 }),
-      }).then((r) => r.json() as Promise<{ ok?: boolean; tools?: typeof bioTools }>);
-      if (res.ok && Array.isArray(res.tools)) setBioTools(res.tools);
+      });
+      if (!out.ok) {
+        setBioToolsNote(out.reason);
+        setBioTools([]);
+        return;
+      }
+      setBioToolsNote('');
+      const data = out.data as { ok?: boolean; tools?: typeof bioTools };
+      if (data.ok && Array.isArray(data.tools)) setBioTools(data.tools);
     } finally {
       setBioToolsLoading(false);
     }
@@ -918,11 +927,25 @@ export const AegisScienceStudio: React.FC<AegisScienceStudioProps> = ({
       { id: terminalSeq.current++, kind: 'command', text: command },
     ]);
     try {
-      const res = await fetch('/api/science/terminal', {
+      const out = await requestJsonGuarded('/api/science/terminal', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ command, cwd: activeProject?.worktree, timeoutMs: 45000 }),
-      }).then((r) => r.json());
+      });
+      if (!out.ok) {
+        setTerminalLines((prev) => [
+          ...prev,
+          { id: terminalSeq.current++, kind: 'stderr', text: out.reason },
+        ]);
+        return;
+      }
+      const res = out.data as {
+        stdout?: string;
+        stderr?: string;
+        exitCode?: number;
+        durationMs?: number;
+        cwd?: string;
+      };
       const additions: TerminalLine[] = [];
       if (res.stdout) additions.push({ id: terminalSeq.current++, kind: 'stdout', text: String(res.stdout) });
       if (res.stderr) additions.push({ id: terminalSeq.current++, kind: 'stderr', text: String(res.stderr) });
@@ -948,12 +971,17 @@ export const AegisScienceStudio: React.FC<AegisScienceStudioProps> = ({
     setBionemoBusy(true);
     setBionemoOutput('');
     try {
-      const res = await fetch('/api/science/bionemo/dispatch', {
+      const out = await requestJsonGuarded('/api/science/bionemo/dispatch', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ adapterId: selectedBioAdapter }),
-      }).then((r) => r.json());
-      setBionemoOutput(`${res.message || 'Completed'}${res.response ? `\n\n${JSON.stringify(res.response, null, 2).slice(0, 2000)}` : ''}`);
+      });
+      if (!out.ok) {
+        setBionemoOutput(out.reason);
+        return;
+      }
+      const data = out.data as { message?: string; response?: unknown };
+      setBionemoOutput(`${data.message || 'Completed'}${data.response ? `\n\n${JSON.stringify(data.response, null, 2).slice(0, 2000)}` : ''}`);
     } finally {
       setBionemoBusy(false);
     }
@@ -1996,6 +2024,11 @@ export const AegisScienceStudio: React.FC<AegisScienceStudioProps> = ({
                     {bioToolsLoading ? <Loader2 className="w-3 h-3 animate-spin" /> : 'Search'}
                   </button>
                 </form>
+                {bioToolsNote && (
+                  <div className="rounded-lg bg-amber-500/10 border border-amber-500/30 px-2.5 py-2 text-[10.5px] text-amber-200 leading-snug">
+                    {bioToolsNote}
+                  </div>
+                )}
                 <div className="space-y-1.5">
                   {bioTools.map((t) => (
                     <div key={t.id} className="rounded-lg bg-[#0d0d10] border border-white/[0.06] p-2 space-y-1">

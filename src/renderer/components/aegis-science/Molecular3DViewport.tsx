@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
+import { requestJsonGuarded } from './unavailableFeatures.js';
 import * as THREE from 'three';
 import { Dna, Download, Loader2, Play, RotateCcw, Search, Cpu } from 'lucide-react';
 
@@ -171,9 +172,12 @@ export const Molecular3DViewport: React.FC<Molecular3DViewportProps> = ({
     setLoadingRemote(true);
     setRemoteErr('');
     try {
-      const res = await fetch(`/api/science/pdb/${encodeURIComponent(id)}`).then(
-        (r) => r.json() as Promise<{ ok?: boolean; pdb?: string; error?: string }>,
-      );
+      const out = await requestJsonGuarded(`/api/science/pdb/${encodeURIComponent(id)}`);
+      if (!out.ok) {
+        setRemoteErr(out.reason);
+        return;
+      }
+      const res = out.data as { ok?: boolean; pdb?: string; error?: string };
       if (res.ok && res.pdb) {
         setLivePdb(res.pdb);
         setPdbInput(id);
@@ -195,9 +199,18 @@ export const Molecular3DViewport: React.FC<Molecular3DViewportProps> = ({
     setLoadingRemote(true);
     setRemoteErr('');
     try {
-      const res = await fetch(`/api/science/alphafold/${encodeURIComponent(uid)}`).then(
-        (r) => r.json() as Promise<{ ok?: boolean; pdb?: string; description?: string; meanPlddt?: number; error?: string }>,
-      );
+      const out = await requestJsonGuarded(`/api/science/alphafold/${encodeURIComponent(uid)}`);
+      if (!out.ok) {
+        setRemoteErr(out.reason);
+        return;
+      }
+      const res = out.data as {
+        ok?: boolean;
+        pdb?: string;
+        description?: string;
+        meanPlddt?: number;
+        error?: string;
+      };
       if (res.ok && res.pdb) {
         setLivePdb(res.pdb);
         setUniprotInput(uid);
@@ -224,11 +237,16 @@ export const Molecular3DViewport: React.FC<Molecular3DViewportProps> = ({
     setLoadingRemote(true);
     setRemoteErr('');
     try {
-      const res = await fetch('/api/science/fold/esmfold', {
+      const out = await requestJsonGuarded('/api/science/fold/esmfold', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ sequence: seq.length >= 12 ? seq : 'GSGMDKKSIGLAAKVGQRLVDQIEKLGVKFSLTPDGL' }),
-      }).then((r) => r.json() as Promise<{ ok?: boolean; pdb?: string; meanPlddt?: number; error?: string }>);
+      });
+      if (!out.ok) {
+        setRemoteErr(out.reason);
+        return;
+      }
+      const res = out.data as { ok?: boolean; pdb?: string; meanPlddt?: number; error?: string };
       if (res.ok && res.pdb) {
         setLivePdb(res.pdb);
         setLiveTitle(`Meta ESMFold Predicted Structure (${seq.length} aa)`);
